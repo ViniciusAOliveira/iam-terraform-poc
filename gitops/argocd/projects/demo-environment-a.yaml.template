@@ -1,0 +1,20 @@
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: demo-environment-a
+  namespace: argocd
+spec:
+  description: Restricted project for the environment-a demo application.
+  sourceRepos:
+    - REPLACE_WITH_REPOSITORY_URL
+  destinations:
+    - server: REPLACE_WITH_DESTINATION_SERVER
+      namespace: demo-environment-a
+  clusterResourceWhitelist:
+    - group: ""
+      kind: Namespace
+  namespaceResourceWhitelist:
+    - group: apps
+      kind: Deployment
+    - group: ""
+      kind: Service

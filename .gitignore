@@ -1,0 +1,21 @@
+# Terraform
+**/.terraform/*
+*.tfstate
+*.tfstate.*
+*.tfplan
+crash.log
+.terraform.lock.hcl
+
+# Credentials and local environment
+.env
+.env.*
+*.pem
+*.key
+
+# Synthetic local state
+legacy/bash/.mock-state/
+
+# Editor / OS
+.vscode/
+.idea/
+.DS_Store
