@@ -1,6 +1,6 @@
 # Progressive learning path
 
-This lab starts with cloud-neutral Kubernetes and Argo CD exercises. Cloud IAM, CI, and production-cluster work stay gated by `docs/02-decision-log.md`; no exercise should create real infrastructure without explicit approval.
+This lab focuses on IAM migration, Terraform, and Argo CD. Kubernetes fundamentals are assumed familiar; use a brief refresher only when needed. Cloud IAM, CI, and production-cluster work stay gated by `docs/02-decision-log.md`; no exercise should create real infrastructure without explicit approval.
 
 For each module, record the objective, prerequisites, commands or Git changes, evidence, cleanup, and a short explanation of what you learned. Do not advance until the acceptance criteria are met or you explicitly choose to continue.
 
@@ -32,19 +32,17 @@ For each module, record the objective, prerequisites, commands or Git changes, e
 
 ## Argo CD application delivery
 
-### Module 3 — Kubernetes and Kustomize foundations
+### Module 3 — Quick manifest check
 
-**Gate:** D-006 must be decided.
-
-**Goal:** understand namespaces, labels, selectors, Deployments, Services, probes, resource requests, and Kustomize overlays.
+**Goal:** check the application manifests Argo CD will reconcile.
 
 **Task:** render both overlays with `kubectl kustomize` and compare the environment-specific output.
 
-**Accept when:** both render successfully and you can explain how the namespace, labels, and image configuration differ.
+**Accept when:** both render successfully and the environment-specific differences are understood. Review Kubernetes or Kustomize details only if needed.
 
 ### Module 4 — Argo CD onboarding and manual sync
 
-**Gate:** D-004 and D-007 must be decided.
+**Gate:** D-004, D-007, and D-009 are decided for the local phase. Ensure Minikube is healthy before installing Argo CD; cloud execution remains gated on provider selection and approval.
 
 **Goal:** install the selected Argo CD version in a disposable cluster, connect a Git source, create an AppProject and Application, and inspect health and diff.
 
@@ -90,7 +88,7 @@ For each module, record the objective, prerequisites, commands or Git changes, e
 
 ### Module 9 — Platform operations and multi-cluster design
 
-**Gate:** D-004 and D-007 must be decided.
+**Gate:** D-001 must be decided before cloud/multi-cluster deployment. Local design exercises can proceed without a CSP.
 
 **Goal:** design hardened access, SSO/RBAC, repository credentials, TLS/network exposure, HA, monitoring/audit, cluster registration, and backup/recovery.
 
@@ -110,7 +108,7 @@ For each module, record the objective, prerequisites, commands or Git changes, e
 
 ### Module 11 — Cloud workload identity and second-cloud adaptation
 
-**Gate:** D-001, D-004, D-005, and D-008 must be decided before implementing cloud resources.
+**Gate:** D-001, D-005, and D-008 must be decided before implementing cloud resources.
 
 **Goal:** connect Kubernetes workloads to least-privilege AWS or Azure identities, then compare the other cloud's semantics.
 

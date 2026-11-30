@@ -1,0 +1,20 @@
+# Reference only: this file is deliberately not loaded by Terraform.
+data "azurerm_subscription" "management" {
+  subscription_id = var.management_subscription_id
+}
+
+data "azurerm_resource_group" "dev_application" {
+  name = var.dev_resource_group_name
+}
+
+resource "azurerm_role_assignment" "management_reader" {
+  scope                = data.azurerm_subscription.management.id
+  role_definition_name = "Reader"
+  principal_id         = var.automation_object_id
+}
+
+resource "azurerm_role_assignment" "dev_contributor" {
+  scope                = data.azurerm_resource_group.dev_application.id
+  role_definition_name = "Contributor"
+  principal_id         = var.automation_object_id
+}

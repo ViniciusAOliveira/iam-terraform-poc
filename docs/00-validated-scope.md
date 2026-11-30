@@ -14,6 +14,7 @@
 | Environments | Two, names not yet confirmed |
 | CI/CD | Build a custom flow; platform not yet confirmed |
 | Argo CD experience | Beginner |
+| Kubernetes teaching depth | Existing experience; brief refreshers only as needed |
 | Scenario | Generic/synthetic |
 
 ## Explicitly out of scope for the initial scaffold

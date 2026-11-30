@@ -28,7 +28,7 @@
 | Cloud service account / managed identity | Terraform | It participates in cloud IAM and lifecycle. |
 | Kubernetes ServiceAccount | Argo CD | It is a Kubernetes object, unless bootstrapping requires another owner. |
 | Workload identity binding | Split, documented boundary | Cloud-side binding is Terraform; Kubernetes-side annotation/object is GitOps. |
-| Argo CD installation | Decision required | Terraform/Helm bootstrap or manual/local installation are both possible for a POC. |
+| Argo CD installation | Manual/local for this lab | Production bootstrap ownership remains a separate architecture decision. |
 | Application manifests | Argo CD | They belong to GitOps reconciliation. |
 
 ## CI/CD versus GitOps

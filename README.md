@@ -12,6 +12,7 @@ A guided, learn-by-doing project for migrating synthetic IAM automation from Bas
 - **Repository:** one repository with two environments.
 - **Delivery:** create a custom CI/CD flow.
 - **Starting point:** no prior Argo CD experience.
+- **Kubernetes:** existing experience; fundamentals are covered only as needed.
 - **Scenario:** generic and synthetic; no company-specific data.
 
 ## No unvalidated choices are hidden
@@ -21,11 +22,9 @@ The following remain open and are recorded in `docs/02-decision-log.md`:
 1. AWS/EKS first, Azure/AKS first, or both together.
 2. GitLab CI, GitHub Actions, Azure DevOps, or vendor-neutral CI.
 3. Final environment names.
-4. Local-only, real cloud, or local-then-cloud execution.
-5. Local or remote Terraform state and when to migrate it.
-6. Expected Kubernetes knowledge level.
+4. Local or remote Terraform state and when to migrate it.
 
-Until those are decided, the starter is vendor-neutral and uses `environment-a` and `environment-b` placeholders.
+The execution sequence is decided: run the lab locally first, then add a cloud service provider (CSP) after selecting and approving one. Until the cloud decisions are made, the starter remains vendor-neutral and uses `environment-a` and `environment-b` placeholders.
 
 ## Repository map
 
@@ -38,6 +37,7 @@ Until those are decided, the starter is vendor-neutral and uses `environment-a` 
 │   ├── 02-decision-log.md         # Open decisions; do not assume
 │   └── 03-learning-path.md        # Progressive lab modules
 ├── legacy/bash/                   # Safe synthetic legacy IAM automation
+├── legacy/admin/                  # Offline synthetic Azure admin lab
 ├── terraform/                     # Terraform migration workspace skeleton
 ├── gitops/                        # Demo app, overlays, and Argo CD templates
 ├── ci/                            # Vendor-neutral pipeline contract
@@ -56,22 +56,33 @@ Until those are decided, the starter is vendor-neutral and uses `environment-a` 
    ```
 
 4. Inspect the generated local JSON under `legacy/bash/.mock-state/`.
-5. Render and compare the two Kubernetes overlays:
+5. Try the separate offline Azure admin scenario (WSL, Bash and Python 3):
+
+   ```bash
+   python3 legacy/admin/simulator/lab.py init
+   python3 legacy/admin/simulator/lab.py run-all
+   python3 legacy/admin/simulator/lab.py events --changes
+   python3 legacy/admin/simulator/lab.py show
+   ```
+
+   The first command initializes fictional state and refuses to overwrite an existing lab. See the [admin lab guide](legacy/admin/README.md) for individual scripts, failure testing, resetting the local state and limitations. This is a simplified reconstruction, not a complete copy of the source admin folder.
+
+6. Render and compare the two Kubernetes overlays:
 
    ```bash
    kubectl kustomize gitops/apps/demo/overlays/environment-a
    kubectl kustomize gitops/apps/demo/overlays/environment-b
    ```
 
-6. Read `gitops/README.md` before connecting a cluster, then follow `docs/03-learning-path.md` in order. The first Argo CD sync requires a disposable cluster and a Git remote for this repository.
-7. Read `PROJECT_PROMPT.md` and use it to start Module 0 with an AI tutor.
-8. Validate the repository:
+7. Read `gitops/README.md` before connecting a cluster, then follow `docs/03-learning-path.md` in order. The first Argo CD sync requires a disposable cluster and a Git remote for this repository.
+8. Read `PROJECT_PROMPT.md` and use it to start Module 0 with an AI tutor.
+9. Validate the repository:
 
    ```bash
    make check
    ```
 
-If Make is not installed, run `bash scripts/check.sh` instead. Use WSL as the lab shell (including for Docker/Kubernetes commands); do not run the lab commands from Windows PowerShell. The check requires Bash and `kubectl` with Kustomize support. With the repository on the Windows drive, enter it from WSL under `/mnt/c/...`.
+If Make is not installed, run `bash scripts/check.sh` instead. Use WSL as the lab shell (including for Docker/Kubernetes commands). The optional admin PowerShell example is the exception; see its guide. The repository check requires Bash and `kubectl` with Kustomize support; the offline admin lab itself does not require Kubernetes or cloud credentials. With the repository on the Windows drive, enter it from WSL under `/mnt/c/...`.
 
 ## Lab boundaries
 
@@ -80,3 +91,9 @@ The repository is a learning scaffold, not a turnkey enterprise platform or prod
 ## Safety
 
 The initial Bash artifact does **not** call AWS, Azure, Kubernetes, or any remote API. It writes only to a local ignored directory. Cloud credentials are not required for this initial version.
+
+The separate `legacy/admin/` scenario runs fictional Azure administration
+scripts against an offline simulator. Its Terraform examples are not loadable
+configurations, and the simulator does not mock Terraform providers. Its state
+and command log are local and ignored by Git. See the
+[admin lab guide](legacy/admin/README.md) for setup, safety and limitations.

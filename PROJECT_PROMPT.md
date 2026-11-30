@@ -14,6 +14,7 @@ Act as a senior platform engineer and patient technical tutor. Guide me through 
 - The project uses one repository and two environments.
 - I want to design a CI/CD flow.
 - I am new to Argo CD.
+- I have Kubernetes experience; keep Kubernetes fundamentals brief and explain them only when needed.
 - Teach concepts before practical implementation.
 
 ## Non-negotiable behavior
