@@ -104,7 +104,7 @@ provide a GitOps workflow:
   2. The request creates a pull request containing the proposed change.
   3. The pull request presents a Terraform plan against the current target
      scenario for the responsible reviewers and approvers.
-  4. After review, approval, and merge, a Git-triggered pipeline applies the
+  4. After merge, a Git-triggered pipeline applies the
      approved infrastructure changes.
 Reason: Make IAM changes reviewable and pipeline-driven rather than requiring
 manual execution of the scripts.
@@ -113,7 +113,7 @@ Date: 2026-11-30
 ```
 
 The synthetic GitHub Actions workflow now implements PR plans and an apply
-after an approved PR is merged. A request form, enterprise approval rules, and
+after a PR is merged. A request form, enterprise approval rules, and
 long-term Terraform state remain to be designed. Kubernetes and Argo CD are
 outside the current IAM-only PoC. The offline simulator does not mock Azure
 providers; cloud changes remain subject to the relevant approval gates.

@@ -13,14 +13,14 @@ class ApprovalTests(unittest.TestCase):
         }
         self.review = {"user": {"id": 1}, "state": "APPROVED", "commit_id": "head"}
 
-    def test_approved_current_head(self):
+    def test_merged_current_head_is_accepted(self):
         self.assertTrue(approved(self.pull, [self.review], "merged"))
 
-    def test_stale_or_withdrawn_approval_is_rejected(self):
+    def test_review_status_does_not_change_merged_pr_authorization(self):
         stale = self.review | {"commit_id": "old"}
-        self.assertFalse(approved(self.pull, [stale], "merged"))
+        self.assertTrue(approved(self.pull, [stale], "merged"))
         changes = self.review | {"state": "CHANGES_REQUESTED"}
-        self.assertFalse(approved(self.pull, [self.review, changes], "merged"))
+        self.assertTrue(approved(self.pull, [self.review, changes], "merged"))
 
     def test_unmerged_or_unrelated_pr_is_rejected(self):
         self.assertFalse(approved(self.pull | {"merged_at": None}, [self.review], "merged"))

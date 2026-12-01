@@ -8,15 +8,14 @@ Never use it with real identities, credentials, or real Terraform state.
 
 1. A pull request targeting `main` runs plans for dev and prod using the
    latest snapshot available when the job starts. Find the plans in the
-   **Synthetic IAM Terraform / plan** job log. It also runs snapshot,
-   approval, and local Terraform integration tests. On the first installation,
+   **Synthetic IAM Terraform / plan** job log. It also runs snapshot and local
+   Terraform integration tests. On the first installation,
    before the workflow is on `main` and before the state branch exists, the
    plan uses a temporary fictional seed and reports a warning.
-2. Review and approve the PR at its latest commit, then merge it. The apply job
-   verifies that the merge commit is the current `main` tip and that a merged
-   PR has at least one active approval of its current head. Direct pushes,
-   older approvals, and stale reruns are rejected. This is a PoC check, not a
-   substitute for branch protection or an enterprise approval policy.
+2. Merge the PR. The apply job verifies that the merge commit is the current
+   `main` tip and that it came from a merged PR targeting `main`. Direct
+   pushes and stale reruns are rejected. This is a PoC check, not a substitute
+   for branch protection or an enterprise approval policy.
 3. The apply job restores the latest snapshot, creates fresh plans, and applies
    them sequentially. PR plans are informational: state or configuration may
    have changed, and the post-merge plans are not the reviewed plan files.
@@ -28,14 +27,14 @@ An apply is triggered for every push to `main`, even documentation changes.
 This ensures a later push cannot leave a skipped, stale apply as the last run.
 Only one initialization or apply runs at a time; PR plans use a read-only
 snapshot and can run concurrently. GitHub may replace pending runs in a
-concurrency group; the latest main commit must pass the approval check.
+concurrency group; the latest main commit must come from a merged PR.
 
 ## One-time setup
 
 1. Enable GitHub Actions in the private repository. Ensure organization
    policies permit GitHub-hosted runners and the actions used by the workflow.
    The workflow requires `contents: write` for initialization and apply and
-   `pull-requests: read` for approval verification. Repository/organization
+   `pull-requests: read` for merged-PR verification. Repository/organization
    policy and branch rules must allow the Actions token to create and push to
    `iam-poc-state`; do not allow people or other workflows to write it.
 2. Merge this workflow into `main`. The first automatic apply will fail until
@@ -46,20 +45,18 @@ concurrency group; the latest main commit must pass the approval check.
    Terraform state. Re-running initialization refuses to overwrite the branch.
    After the workflow is on `main`, PR plans also fail if the state branch is
    missing; they never silently replace persistent state with a new seed.
-4. Open an IAM-change PR, inspect both plan logs, approve its latest commit,
-   and merge. Confirm the apply job succeeds and the snapshot branch changes.
-   GitHub does not allow PR authors to approve their own PRs, so this workflow
-   requires another reviewer with access to the repository.
+4. Open an IAM-change PR, inspect both plan logs, and merge it. Confirm the
+   apply job succeeds and the snapshot branch changes.
 
 The dev example in `terraform/environments/dev/users.tf` creates the
 fictional Jordan user and adds that user to `lab-dev-app-users`. If this
-example is merged together with the workflow, include another approved PR
+example is merged together with the workflow, include another PR
 after initialization to trigger its first apply.
 
 GitHub Free private repositories have restrictions on branch protection and
 deployment approvals. Check what your account and organization allow; the
-workflow's simple review check does not enforce required reviewers, prevent
-other direct pushes, or guarantee that the PR plan was reviewed. A separate
+workflow's merged-PR check does not enforce required reviewers, prevent other
+direct pushes, or guarantee that the PR plan was reviewed. A separate
 environment approval is not configured.
 
 ## Failures and recovery
@@ -77,7 +74,7 @@ environment approval is not configured.
 - Never force-push the state branch or modify it concurrently with a job.
   The local file locks do not lock Git or other machines. The workflow's
   concurrency group only coordinates jobs in this repository that use it.
-- If an outdated push is rejected, the latest approved PR merge must run
+- If an outdated push is rejected, the latest PR merge must run
   successfully. A later unapproved or direct push does not authorize an apply.
 
 This design is for synthetic learning only. Real IAM requires a real provider,
