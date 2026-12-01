@@ -1,10 +1,12 @@
 # Terraform
 **/.terraform/*
+.local-provider/
 *.tfstate
 *.tfstate.*
 *.tfplan
 crash.log
 .terraform.lock.hcl
+!legacy/admin/terraform/app-role-memberships/.terraform.lock.hcl
 
 # Credentials and local environment
 .env

@@ -7,7 +7,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from mock_az import EVENTS_FILE, ROOT, STATE_DIR, STATE_FILE, LabError, load_state, save_state
+from mock_az import EVENTS_FILE, ROOT, STATE_DIR, STATE_FILE, LabError, load_state, save_state, state_lock
 
 
 SCRIPTS = (
@@ -30,28 +30,32 @@ def main():
 
     if args.command in ("init", "reset"):
         STATE_DIR.mkdir(parents=True, exist_ok=True)
-        if args.command == "init" and STATE_FILE.exists():
-            raise RuntimeError("Lab already initialized; use reset to replace its state and event log.")
-        with (ROOT / "simulator" / "seed.json").open(encoding="utf-8") as file:
-            seed = json.load(file)
-        save_state(seed)
-        if args.command == "reset":
-            EVENTS_FILE.write_text("", encoding="utf-8")
+        with state_lock():
+            if args.command == "init" and STATE_FILE.exists():
+                raise RuntimeError("Lab already initialized; use reset to replace its state and event log.")
+            with (ROOT / "simulator" / "seed.json").open(encoding="utf-8") as file:
+                seed = json.load(file)
+            save_state(seed)
+            if args.command == "reset":
+                EVENTS_FILE.write_text("", encoding="utf-8")
         print(f"Initialized fictional state: {STATE_FILE}")
     elif args.command == "show":
-        print(json.dumps(load_state(), indent=2))
+        with state_lock():
+            print(json.dumps(load_state(), indent=2))
     elif args.command == "events":
-        load_state()
-        if not EVENTS_FILE.exists():
-            print("No commands recorded.")
-            return
-        with EVENTS_FILE.open(encoding="utf-8") as file:
-            for line in file:
-                event = json.loads(line)
-                if not args.changes or event.get("changed") or event["status"] == "error":
-                    print(json.dumps(event))
+        with state_lock():
+            load_state()
+            if not EVENTS_FILE.exists():
+                print("No commands recorded.")
+                return
+            with EVENTS_FILE.open(encoding="utf-8") as file:
+                for line in file:
+                    event = json.loads(line)
+                    if not args.changes or event.get("changed") or event["status"] == "error":
+                        print(json.dumps(event))
     elif args.command == "run-all":
-        load_state()
+        with state_lock():
+            load_state()
         for name in SCRIPTS:
             print(f"\n--- {name} ---", flush=True)
             subprocess.run(["bash", str(ROOT / "assets" / "scripts" / name)], check=True)

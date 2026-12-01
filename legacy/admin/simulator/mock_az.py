@@ -2,11 +2,13 @@
 """A deliberately limited, offline Azure CLI substitute for the synthetic lab."""
 
 import json
+import fcntl
 import os
 import re
 import sys
 import tempfile
 import uuid
+from contextlib import contextmanager
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
@@ -19,6 +21,16 @@ EVENTS_FILE = STATE_DIR / "events.jsonl"
 
 class LabError(Exception):
     pass
+
+
+@contextmanager
+def state_lock():
+    with (STATE_DIR / ".lock").open("a") as file:
+        fcntl.flock(file, fcntl.LOCK_EX)
+        try:
+            yield
+        finally:
+            fcntl.flock(file, fcntl.LOCK_UN)
 
 
 def fail(message):
@@ -295,6 +307,11 @@ def operation_name(args):
 
 def main():
     args = sys.argv[1:]
+    with state_lock():
+        run_command(args)
+
+
+def run_command(args):
     state = load_state()
     name = "invalid"
     try:

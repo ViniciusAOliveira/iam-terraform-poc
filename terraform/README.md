@@ -1,6 +1,8 @@
 # Terraform workspace
 
-This directory is intentionally a skeleton. Provider-specific resources are gated by unresolved decisions.
+Real-cloud provider configuration is gated by unresolved decisions. The
+[local IAM exercise](LOCAL-IAM.md) uses separate dev/prod roots and a local
+provider against the fictional persistent simulator.
 
 ## Intended layout
 
@@ -8,13 +10,15 @@ This directory is intentionally a skeleton. Provider-specific resources are gate
 terraform/
 ├── modules/                  # Reusable intent-focused modules
 └── environments/
+    ├── dev/                  # Local IAM dev root
+    ├── prod/                 # Local IAM prod root
     ├── environment-a/        # Rename after D-003
     └── environment-b/        # Rename after D-003
 ```
 
 ## Rules for future implementation
 
-- Pin Terraform and provider versions after D-008.
+- Pin Terraform and provider versions for each exercise.
 - Never commit credentials, plan files containing secrets, or local state.
 - Start by modeling the synthetic inventory.
 - Separate AWS and Azure provider semantics; do not force a false universal module.

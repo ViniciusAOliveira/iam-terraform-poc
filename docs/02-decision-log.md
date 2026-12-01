@@ -11,9 +11,13 @@ Do not silently choose any open item. Replace `OPEN` only after user validation.
 | D-005 | Terraform state progression | OPEN | Remote immediately; local then remote; local only |
 | D-006 | Kubernetes teaching depth | DECIDED | Existing Kubernetes experience; keep fundamentals brief and review them only as needed. |
 | D-007 | Argo CD bootstrap owner | DECIDED | Manual lab installer for the local learning phase. Production bootstrap ownership is not decided by this choice. |
-| D-008 | Terraform version/tooling | OPEN | Validate Terraform version and whether OpenTofu is acceptable |
+| D-008 | Terraform version/tooling | PARTIAL | Terraform 1.17.2 for the local exercise; OpenTofu acceptance remains open |
 | D-009 | Local Kubernetes runtime | DECIDED | Minikube for the local learning phase. |
 | D-010 | Future IAM GitOps workflow | DECIDED | In a later Terraform migration phase, use a form-driven PR, review its Terraform plan, and run changes through an approved pipeline. |
+| D-011 | Local IAM Terraform structure | DECIDED | Separate dev and prod root modules and Terraform state; shared module and shared fictional simulator state |
+| D-012 | Local assignment ownership | DECIDED | Manage individual assignments in Terraform state; leave unmanaged assignments untouched |
+| D-013 | Local simulator integration | DECIDED | Local Terraform provider invokes the Python simulator through a structured subprocess interface |
+| D-014 | Local environment guard | DECIDED | Provider enforces each root's allowed target service-principal IDs, including imports |
 
 ## Recommended way to record a decision
 
@@ -26,6 +30,27 @@ Date: YYYY-MM-DD
 ```
 
 ## Recorded decisions
+
+```text
+Decision: D-011 through D-014 (local IAM lab)
+Choice: Use separate dev and prod Terraform roots and state, a shared simulator
+initialized from the fictional seed, and a local provider that calls the Python
+simulator. Manage individual assignments; do not delete unmanaged assignments.
+Enforce an allowed target service-principal list per root, including imports.
+Reason: Exercise persistent Terraform lifecycle and Git-reviewed changes locally
+while preventing accidental cross-environment assignment ownership.
+Validated by: learner
+Date: 2026-12-01
+```
+
+```text
+Decision: D-008 (local exercise)
+Choice: Terraform, using the latest available stable version when starting
+the exercise (1.17.2).
+Reason: Start the refactor locally before introducing cloud resources.
+Validated by: learner
+Date: 2026-12-01
+```
 
 ```text
 Decision: D-006
@@ -77,8 +102,8 @@ Date: 2026-11-30
 ```
 
 This is a future target, not an implemented workflow. The form, approval rules,
-CI/CD platform, Terraform state and provider remain to be designed or selected.
+CI/CD platform and long-term Terraform state remain to be designed or selected.
 The existing ownership boundary remains: Terraform and its pipeline manage IAM
 and infrastructure; Argo CD reconciles Kubernetes applications. The current
-offline simulator does not mock Terraform providers. Cloud changes remain
+offline simulator does not mock Azure providers. Cloud changes remain
 subject to D-004 and the relevant approval gates.

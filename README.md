@@ -38,7 +38,8 @@ The execution sequence is decided: run the lab locally first, then add a cloud s
 │   └── 03-learning-path.md        # Progressive lab modules
 ├── legacy/bash/                   # Safe synthetic legacy IAM automation
 ├── legacy/admin/                  # Offline synthetic Azure admin lab
-├── terraform/                     # Terraform migration workspace skeleton
+├── terraform/                     # Terraform roots, modules, and local IAM lab
+├── providers/                     # Local-only IAM Terraform provider
 ├── gitops/                        # Demo app, overlays, and Argo CD templates
 ├── ci/                            # Vendor-neutral pipeline contract
 ├── scripts/                       # Local validation helpers
@@ -93,7 +94,10 @@ The repository is a learning scaffold, not a turnkey enterprise platform or prod
 The initial Bash artifact does **not** call AWS, Azure, Kubernetes, or any remote API. It writes only to a local ignored directory. Cloud credentials are not required for this initial version.
 
 The separate `legacy/admin/` scenario runs fictional Azure administration
-scripts against an offline simulator. Its Terraform examples are not loadable
-configurations, and the simulator does not mock Terraform providers. Its state
-and command log are local and ignored by Git. See the
+scripts against an offline simulator. Its `.tf.example` files are not loadable
+configurations, and the simulator does not mock Terraform providers. A separate
+Terraform exercise uses a local provider to manage persistent fictional state;
+see its [instructions](terraform/LOCAL-IAM.md). A separate earlier experiment
+uses mocked provider tests.
+Simulator state and command logs are local and ignored by Git. See the
 [admin lab guide](legacy/admin/README.md) for setup, safety and limitations.
