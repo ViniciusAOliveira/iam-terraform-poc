@@ -9,7 +9,9 @@ Never use it with real identities, credentials, or real Terraform state.
 1. A pull request targeting `main` runs plans for dev and prod using the
    latest snapshot available when the job starts. Find the plans in the
    **Synthetic IAM Terraform / plan** job log. It also runs snapshot,
-   approval, and local Terraform integration tests.
+   approval, and local Terraform integration tests. On the first installation,
+   before the workflow is on `main` and before the state branch exists, the
+   plan uses a temporary fictional seed and reports a warning.
 2. Review and approve the PR at its latest commit, then merge it. The apply job
    verifies that the merge commit is the current `main` tip and that a merged
    PR has at least one active approval of its current head. Direct pushes,
@@ -36,12 +38,14 @@ concurrency group; the latest main commit must pass the approval check.
    `pull-requests: read` for approval verification. Repository/organization
    policy and branch rules must allow the Actions token to create and push to
    `iam-poc-state`; do not allow people or other workflows to write it.
-2. Merge this workflow into `main`. Until initialization is complete, the
-   automatic plan/apply may fail because the state branch does not exist.
+2. Merge this workflow into `main`. The first automatic apply will fail until
+   initialization is complete because the state branch does not exist.
 3. In **Actions > Synthetic IAM Terraform > Run workflow**, select `main`.
    This initializes a **fresh** simulator from the fictional seed and creates
    `iam-poc-state`. It does not import or modify your local simulator or local
    Terraform state. Re-running initialization refuses to overwrite the branch.
+   After the workflow is on `main`, PR plans also fail if the state branch is
+   missing; they never silently replace persistent state with a new seed.
 4. Open an IAM-change PR, inspect both plan logs, approve its latest commit,
    and merge. Confirm the apply job succeeds and the snapshot branch changes.
    GitHub does not allow PR authors to approve their own PRs, so this workflow

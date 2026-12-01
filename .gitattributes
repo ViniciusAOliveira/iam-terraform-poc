@@ -1,1 +1,2 @@
 legacy/admin/**/*.sh text eol=lf
+ci/*.sh text eol=lf
