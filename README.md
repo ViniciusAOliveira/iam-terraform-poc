@@ -1,30 +1,35 @@
-# IAM → Terraform + Argo CD Learning POC
+# IAM Terraform Learning POC
 
-A guided, learn-by-doing project for migrating synthetic IAM automation from Bash to Terraform and learning Argo CD application delivery, including enterprise platform concerns.
+A guided, learn-by-doing project for migrating synthetic IAM automation from
+Bash to Terraform and a GitHub Actions workflow.
+
+**Current PoC scope:** IAM only. Kubernetes and Argo CD material remains as
+earlier learning material and is not part of the current IAM workflow.
+The [GitHub Actions IAM guide](ci/README.md) describes the fictional PR,
+approval, Terraform apply, and Git-backed snapshot exercise.
 
 ## Validated scope
 
 - **Purpose:** short learning POC, concepts first and practical work second.
-- **Cloud/IAM targets:** AWS IAM and Azure/Microsoft Entra/Azure RBAC.
-- **Kubernetes targets:** Amazon EKS and Azure AKS.
+- **Future cloud/IAM targets:** AWS IAM and Azure/Microsoft Entra/Azure RBAC.
 - **IAM objects:** users, groups, roles, policies, and service/workload identities.
-- **Ownership boundary:** Terraform provisions infrastructure and IAM; Argo CD deploys and reconciles Kubernetes applications.
+- **Ownership boundary:** Terraform and GitHub Actions manage fictional IAM;
+  Kubernetes and Argo CD are out of scope.
 - **Repository:** one repository with two environments.
-- **Delivery:** create a custom CI/CD flow.
-- **Starting point:** no prior Argo CD experience.
-- **Kubernetes:** existing experience; fundamentals are covered only as needed.
+- **Delivery:** GitHub Actions plans PRs and applies after approval and merge.
 - **Scenario:** generic and synthetic; no company-specific data.
 
 ## No unvalidated choices are hidden
 
 The following remain open and are recorded in `docs/02-decision-log.md`:
 
-1. AWS/EKS first, Azure/AKS first, or both together.
-2. GitLab CI, GitHub Actions, Azure DevOps, or vendor-neutral CI.
-3. Final environment names.
-4. Local or remote Terraform state and when to migrate it.
+1. AWS IAM first, Azure/Entra first, or both together.
+2. Final environment names.
+3. A production Terraform state backend.
 
-The execution sequence is decided: run the lab locally first, then add a cloud service provider (CSP) after selecting and approving one. Until the cloud decisions are made, the starter remains vendor-neutral and uses `environment-a` and `environment-b` placeholders.
+The execution sequence is decided: run the synthetic lab first, then add a
+cloud service provider after selecting and approving one. The local IAM roots
+are named `dev` and `prod`; the final cloud environment names remain open.
 
 ## Repository map
 
@@ -41,16 +46,16 @@ The execution sequence is decided: run the lab locally first, then add a cloud s
 ├── terraform/                     # Terraform roots, modules, and local IAM lab
 ├── providers/                     # Local-only IAM Terraform provider
 ├── gitops/                        # Demo app, overlays, and Argo CD templates
-├── ci/                            # Vendor-neutral pipeline contract
+├── ci/                            # Synthetic IAM workflow, tests, and guide
 ├── scripts/                       # Local validation helpers
 └── Makefile                       # Convenience commands
 ```
 
 ## Start here
 
-1. Read `docs/01-concepts.md`.
-2. Answer the gates in `docs/02-decision-log.md`.
-3. Run the safe legacy simulation:
+1. Read the [GitHub Actions IAM guide](ci/README.md) for the current PoC.
+2. Try the [local Terraform IAM exercise](terraform/LOCAL-IAM.md).
+3. Optionally run the safe legacy simulation:
 
    ```bash
    make legacy-demo
@@ -67,6 +72,9 @@ The execution sequence is decided: run the lab locally first, then add a cloud s
    ```
 
    The first command initializes fictional state and refuses to overwrite an existing lab. See the [admin lab guide](legacy/admin/README.md) for individual scripts, failure testing, resetting the local state and limitations. This is a simplified reconstruction, not a complete copy of the source admin folder.
+
+The steps below are retained from the earlier Kubernetes learning scaffold and
+are **not required** for the current IAM-only PoC.
 
 6. Render and compare the two Kubernetes overlays:
 
@@ -99,5 +107,7 @@ configurations, and the simulator does not mock Terraform providers. A separate
 Terraform exercise uses a local provider to manage persistent fictional state;
 see its [instructions](terraform/LOCAL-IAM.md). A separate earlier experiment
 uses mocked provider tests.
-Simulator state and command logs are local and ignored by Git. See the
-[admin lab guide](legacy/admin/README.md) for setup, safety and limitations.
+Local simulator state and command logs are ignored by Git. The separate
+GitHub Actions exercise deliberately stores fictional state in its snapshot
+branch. See the [admin lab guide](legacy/admin/README.md) for setup, safety
+and limitations.

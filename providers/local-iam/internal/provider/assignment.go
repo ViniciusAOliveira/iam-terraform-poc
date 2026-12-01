@@ -98,24 +98,31 @@ func (c *client) invoke(ctx context.Context, request simulatorRequest) (simulato
 	if !c.allowed[request.ResourceObjectID] {
 		return response, fmt.Errorf("service principal %q is outside the configured target allowlist", request.ResourceObjectID)
 	}
+	if err := c.callSimulator(ctx, request, &response); err != nil {
+		return response, err
+	}
+	if response.Found == nil {
+		return response, fmt.Errorf("simulator response is missing found")
+	}
+	return response, nil
+}
+
+func (c *client) callSimulator(ctx context.Context, request any, response any) error {
 	input, err := json.Marshal(request)
 	if err != nil {
-		return response, err
+		return err
 	}
 	cmd := exec.CommandContext(ctx, "python3", c.simulatorPath)
 	cmd.Stdin = bytes.NewReader(input)
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 	if err := cmd.Run(); err != nil {
-		return response, fmt.Errorf("simulator operation %s failed: %w: %s", request.Operation, err, strings.TrimSpace(stderr.String()))
+		return fmt.Errorf("simulator operation failed: %w: %s", err, strings.TrimSpace(stderr.String()))
 	}
-	if err := json.Unmarshal(stdout.Bytes(), &response); err != nil {
-		return response, fmt.Errorf("invalid simulator response: %w", err)
+	if err := json.Unmarshal(stdout.Bytes(), response); err != nil {
+		return fmt.Errorf("invalid simulator response: %w", err)
 	}
-	if response.Found == nil {
-		return response, fmt.Errorf("simulator response is missing found")
-	}
-	return response, nil
+	return nil
 }
 
 func splitID(id string) (string, string, error) {

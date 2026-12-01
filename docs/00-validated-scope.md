@@ -5,16 +5,14 @@
 | Project type | Guided learning POC |
 | Learning mode | Concepts, then practical work |
 | Cloud ecosystems | AWS and Azure |
-| Kubernetes | EKS and AKS |
+| Kubernetes | Out of scope for the current IAM PoC |
 | IAM resources | Users, groups, roles, policies, service/workload identities |
 | IaC engine | Terraform |
-| GitOps engine | Argo CD |
-| Responsibility boundary | Terraform: infrastructure/IAM; Argo CD: Kubernetes applications |
+| IAM delivery | GitHub Actions: PR plan, approval, then Terraform apply after merge |
+| State for the synthetic PoC | Separate Git branch containing fictional simulator and Terraform state |
 | Repository model | One repository |
 | Environments | Two, names not yet confirmed |
-| CI/CD | Build a custom flow; platform not yet confirmed |
-| Argo CD experience | Beginner |
-| Kubernetes teaching depth | Existing experience; brief refreshers only as needed |
+| CI/CD | GitHub Actions |
 | Scenario | Generic/synthetic |
 
 ## Explicitly out of scope for the initial scaffold
@@ -22,6 +20,5 @@
 - Production readiness claims.
 - Live AWS or Azure changes.
 - Real identities or company data.
-- A selected CI/CD vendor.
-- A selected Terraform backend.
+- A selected production Terraform backend.
 - Secrets committed to Git.
