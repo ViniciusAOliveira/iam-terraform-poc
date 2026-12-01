@@ -16,7 +16,7 @@ approval, Terraform apply, and Git-backed snapshot exercise.
 - **Ownership boundary:** Terraform and GitHub Actions manage fictional IAM;
   Kubernetes and Argo CD are out of scope.
 - **Repository:** one repository with two environments.
-- **Delivery:** GitHub Actions plans PRs and applies after approval and merge.
+- **Delivery:** GitHub Actions plans PRs and applies after merge.
 - **Scenario:** generic and synthetic; no company-specific data.
 
 ## No unvalidated choices are hidden

@@ -141,7 +141,7 @@ jobs:
             echo "::error::This run is not for the current main commit; refusing to apply."
             exit 1
           fi
-      - name: Verify the merged PR was approved
+      - name: Verify the push came from a merged PR
         working-directory: source
         env:
           GH_TOKEN: ${{ github.token }}

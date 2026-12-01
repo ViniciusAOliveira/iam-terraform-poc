@@ -23,3 +23,7 @@ legacy/admin/**/__pycache__/
 .vscode/
 .idea/
 .DS_Store
+
+# Python
+__pycache__/
+*.pyc

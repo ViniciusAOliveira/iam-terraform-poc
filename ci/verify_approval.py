@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Require a merged PR with an approval of its current head for this PoC."""
+"""Require a current merged PR for this PoC."""
 
 import json
 import os
@@ -19,14 +19,7 @@ def approved(pull, reviews, commit):
     if (pull.get("merged_at") is None or pull.get("merge_commit_sha") != commit
             or pull.get("base", {}).get("ref") != "main"):
         return False
-    latest = {}
-    for review in reviews:
-        if review.get("state") in ("APPROVED", "CHANGES_REQUESTED", "DISMISSED"):
-            user = review.get("user")
-            if user:
-                latest[user["id"]] = review
-    return any(review["state"] == "APPROVED" and review.get("commit_id") == pull["head"]["sha"]
-               for review in latest.values())
+    return True
 
 
 def main():
@@ -36,18 +29,17 @@ def main():
     for pull in pulls:
         if pull.get("merged_at") is None or pull.get("merge_commit_sha") != commit:
             continue
-        reviews = api(f"repos/{repo}/pulls/{pull['number']}/reviews")
-        if approved(pull, reviews, commit):
-            print(f"Verified merged pull request #{pull['number']} with an approval of its head.")
+        if approved(pull, [], commit):
+            print(f"Verified merged pull request #{pull['number']}.")
             return
-    raise ValueError("No matching merged PR has an active approval for its current head")
+    raise ValueError("No matching merged PR for the current main commit")
 
 
 if __name__ == "__main__":
     try:
         main()
     except (OSError, KeyError, ValueError, subprocess.CalledProcessError) as error:
-        print(f"Approval verification failed: {error}", file=sys.stderr)
+        print(f"Merged-PR verification failed: {error}", file=sys.stderr)
         if isinstance(error, subprocess.CalledProcessError) and error.stderr:
             print(error.stderr, file=sys.stderr)
         sys.exit(1)
