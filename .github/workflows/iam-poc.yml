@@ -1,0 +1,219 @@
+name: Synthetic IAM Terraform
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  TF_IN_AUTOMATION: '1'
+  TF_INPUT: '0'
+  STATE_BRANCH: iam-poc-state
+
+jobs:
+  initialize:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: synthetic-iam-state
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: source
+      - uses: actions/checkout@v4
+        with:
+          path: snapshot
+      - name: Create the initial fictional snapshot
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd snapshot
+          set +e
+          git ls-remote --exit-code --heads origin "$STATE_BRANCH" >/dev/null
+          status=$?
+          set -e
+          if [ "$status" -eq 0 ]; then
+            echo "::error::State branch already exists; initialization will not overwrite it."
+            exit 1
+          elif [ "$status" -ne 2 ]; then
+            echo "::error::Could not check the state branch (git exit $status)."
+            exit "$status"
+          fi
+          git switch --orphan "$STATE_BRANCH"
+          export IAM_LAB_STATE_DIR="$RUNNER_TEMP/iam-simulator"
+          python3 "$GITHUB_WORKSPACE/source/legacy/admin/simulator/lab.py" init
+          python3 "$GITHUB_WORKSPACE/source/ci/iam_snapshot.py" save \
+            --snapshot "$PWD" --root "$GITHUB_WORKSPACE/source" --simulator "$IAM_LAB_STATE_DIR"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add manifest.json simulator/state.json
+          git commit -m "Initialize synthetic IAM state"
+          git push origin "HEAD:refs/heads/$STATE_BRANCH"
+
+  plan:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: source
+      - name: Check state branch
+        id: state
+        working-directory: source
+        run: bash ci/check_state_branch.sh
+      - uses: actions/checkout@v4
+        if: steps.state.outputs.exists == 'true'
+        with:
+          ref: iam-poc-state
+          path: snapshot
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: source/providers/local-iam/go.mod
+          cache-dependency-path: source/providers/local-iam/go.sum
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.17.2
+          terraform_wrapper: false
+      - name: Test snapshot and approval handling
+        working-directory: source
+        env:
+          RUN_IAM_INTEGRATION_TESTS: '1'
+        run: python3 -m unittest discover -s ci -p 'test_*.py' -v
+      - name: Build provider and restore fictional state
+        shell: bash
+        env:
+          STATE_EXISTS: ${{ steps.state.outputs.exists }}
+        run: |
+          set -euo pipefail
+          cd source
+          mkdir -p "$RUNNER_TEMP/local-provider"
+          go -C providers/local-iam build -o "$RUNNER_TEMP/local-provider/terraform-provider-localiam" .
+          printf 'provider_installation {\n  dev_overrides { "local/localiam" = "%s" }\n  direct {}\n}\n' "$RUNNER_TEMP/local-provider" > "$RUNNER_TEMP/terraform.rc"
+          echo "TF_CLI_CONFIG_FILE=$RUNNER_TEMP/terraform.rc" >> "$GITHUB_ENV"
+          echo "IAM_LAB_STATE_DIR=$RUNNER_TEMP/iam-simulator" >> "$GITHUB_ENV"
+          if [ "$STATE_EXISTS" = "true" ]; then
+            python3 ci/iam_snapshot.py restore --snapshot "$GITHUB_WORKSPACE/snapshot" \
+              --root "$PWD" --simulator "$RUNNER_TEMP/iam-simulator"
+          else
+            IAM_LAB_STATE_DIR="$RUNNER_TEMP/iam-simulator" python3 legacy/admin/simulator/lab.py init
+          fi
+      - name: Plan dev and prod
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd source
+          for environment in dev prod; do
+            echo "::group::Terraform plan: $environment"
+            terraform -chdir="terraform/environments/$environment" get
+            terraform -chdir="terraform/environments/$environment" plan -no-color -input=false
+            echo "::endgroup::"
+          done
+
+  apply:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: read
+    concurrency:
+      group: synthetic-iam-state
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: source
+      - name: Reject stale workflow runs
+        shell: bash
+        working-directory: source
+        run: |
+          set -euo pipefail
+          latest="$(git ls-remote origin refs/heads/main)"
+          latest="${latest%%[[:space:]]*}"
+          if [ "$latest" != "$GITHUB_SHA" ]; then
+            echo "::error::This run is not for the current main commit; refusing to apply."
+            exit 1
+          fi
+      - name: Verify the merged PR was approved
+        working-directory: source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 ci/verify_approval.py
+      - uses: actions/checkout@v4
+        with:
+          ref: iam-poc-state
+          path: snapshot
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: source/providers/local-iam/go.mod
+          cache-dependency-path: source/providers/local-iam/go.sum
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.17.2
+          terraform_wrapper: false
+      - name: Build provider and restore fictional state
+        id: restore
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd source
+          mkdir -p "$RUNNER_TEMP/local-provider"
+          go -C providers/local-iam build -o "$RUNNER_TEMP/local-provider/terraform-provider-localiam" .
+          printf 'provider_installation {\n  dev_overrides { "local/localiam" = "%s" }\n  direct {}\n}\n' "$RUNNER_TEMP/local-provider" > "$RUNNER_TEMP/terraform.rc"
+          echo "TF_CLI_CONFIG_FILE=$RUNNER_TEMP/terraform.rc" >> "$GITHUB_ENV"
+          echo "IAM_LAB_STATE_DIR=$RUNNER_TEMP/iam-simulator" >> "$GITHUB_ENV"
+          python3 ci/iam_snapshot.py restore --snapshot "$GITHUB_WORKSPACE/snapshot" \
+            --root "$PWD" --simulator "$RUNNER_TEMP/iam-simulator"
+      - name: Re-plan and apply dev and prod
+        id: apply
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd source
+          for environment in dev prod; do
+            echo "::group::Terraform apply: $environment"
+            terraform -chdir="terraform/environments/$environment" get
+            terraform -chdir="terraform/environments/$environment" plan -no-color -input=false -out="$RUNNER_TEMP/$environment.tfplan"
+            terraform -chdir="terraform/environments/$environment" apply -no-color -input=false "$RUNNER_TEMP/$environment.tfplan"
+            echo "::endgroup::"
+          done
+      - name: Save and publish fictional state
+        if: always() && steps.restore.outcome == 'success' && steps.apply.outcome != 'skipped'
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 source/ci/iam_snapshot.py save --snapshot "$GITHUB_WORKSPACE/snapshot" \
+            --root "$GITHUB_WORKSPACE/source" --simulator "$IAM_LAB_STATE_DIR"
+          cd snapshot
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add manifest.json simulator/state.json
+          for environment in dev prod; do
+            if [ -f "terraform/$environment.tfstate" ]; then
+              git add "terraform/$environment.tfstate"
+            fi
+          done
+          if git diff --cached --quiet; then
+            echo "No state changes to publish."
+          else
+            git commit -m "Update synthetic IAM state for $GITHUB_SHA"
+            git push origin "HEAD:refs/heads/$STATE_BRANCH"
+          fi
+      - name: Retain fictional state for recovery on failure
+        if: failure() && steps.restore.outcome == 'success' && steps.apply.outcome != 'skipped'
+        uses: actions/upload-artifact@v4
+        with:
+          name: iam-poc-recovery-${{ github.run_id }}-${{ github.run_attempt }}
+          retention-days: 7
+          if-no-files-found: error
+          path: |
+            ${{ runner.temp }}/iam-simulator/state.json
+            source/terraform/environments/dev/terraform.tfstate
+            source/terraform/environments/prod/terraform.tfstate

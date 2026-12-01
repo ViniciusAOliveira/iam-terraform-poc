@@ -1,10 +1,11 @@
 # Persistent local IAM Terraform exercise
 
-This first slice manages one fictional dev portal assignment using a local
-Terraform provider and the Python simulator. The prod root is present but has
-no configured assignments yet. Both roots use the same simulator and separate
-Terraform state files. The simulator starts from the existing fictional seed;
-pre-existing assignments are not adopted or removed automatically.
+This exercise manages fictional dev portal assignments, a user, and the user's
+membership in a dev group using a local Terraform provider and the Python
+simulator. The prod root is present but has no configured assignments yet.
+Both roots use the same simulator and separate Terraform state files. The
+simulator starts from the existing fictional seed; pre-existing assignments
+and memberships are not adopted or removed automatically.
 
 ## Setup
 
@@ -46,12 +47,13 @@ terraform -chdir=terraform/environments/prod plan
 python3 legacy/admin/simulator/lab.py events --changes
 ```
 
-Review the plan before applying. With the untouched seed, dev adds one
-assignment; prod has no desired assignments. Neither root removes the seed's
-unmanaged assignments. The local Terraform state files and simulator state are
-ignored by Git. Do not run the Bash membership script and Terraform as
-simultaneous owners of the same assignments; the script can remove assignments
-that Terraform does not own.
+Review the plan before applying. With the untouched seed, dev creates the
+fictional Jordan user and membership in `lab-dev-app-users`, in addition to
+the configured app-role assignments; prod has no desired assignments. Neither
+root removes the seed's unmanaged assignments. The local Terraform state
+files and simulator state are ignored by Git. Do not run the Bash membership
+scripts and Terraform as simultaneous owners of the same groups or
+assignments; the scripts can remove relationships Terraform manages.
 
 ## Import
 
@@ -88,6 +90,13 @@ Terraform states must never manage the same assignment.
 The dev and prod allowlists are accidental-misconfiguration safeguards, not
 security boundaries. Their configurations can be changed, and there is no
 cross-root ownership registry. Review changes so the allowlists remain
-disjoint. The provider is a lab implementation, not an Azure provider or a
-production IAM migration. CI, shared state storage, the remaining memberships,
-and live-provider behavior are future work.
+disjoint. Group memberships require an explicitly allowed group ID; prod
+allows no groups by default. Users are shared across environments and UPNs
+must use a fictional `.invalid` domain. User attributes and membership
+attributes require replacement, and deletion of a user still referenced by an
+IAM relationship fails. Import is not implemented for these two resources.
+The provider is a lab implementation, not an Azure provider or a
+production IAM migration. The separate [GitHub Actions exercise](../ci/README.md)
+starts from a fresh simulator and stores fictional state in a Git branch; it
+does not reuse these local files. A production backend, the remaining
+memberships, and live-provider behavior are future work.

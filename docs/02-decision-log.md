@@ -5,10 +5,10 @@ Do not silently choose any open item. Replace `OPEN` only after user validation.
 | ID | Decision | Status | Options / notes |
 |---|---|---|---|
 | D-001 | Cloud learning order | OPEN | AWS/EKS first; Azure/AKS first; both together |
-| D-002 | CI/CD platform | OPEN | GitLab CI; GitHub Actions; Azure DevOps; vendor-neutral first |
+| D-002 | CI/CD platform | DECIDED | GitHub Actions for the synthetic IAM PoC |
 | D-003 | Environment names | OPEN | Example only: dev/prod or dev/staging |
 | D-004 | Execution target | DECIDED | Run the lab locally first, then add a CSP after selecting and approving the provider. No cloud resources or credentials until that decision is made. |
-| D-005 | Terraform state progression | OPEN | Remote immediately; local then remote; local only |
+| D-005 | Terraform state progression | PARTIAL | Git snapshot for the synthetic GitHub Actions PoC; real IAM backend remains open |
 | D-006 | Kubernetes teaching depth | DECIDED | Existing Kubernetes experience; keep fundamentals brief and review them only as needed. |
 | D-007 | Argo CD bootstrap owner | DECIDED | Manual lab installer for the local learning phase. Production bootstrap ownership is not decided by this choice. |
 | D-008 | Terraform version/tooling | PARTIAL | Terraform 1.17.2 for the local exercise; OpenTofu acceptance remains open |
@@ -18,6 +18,7 @@ Do not silently choose any open item. Replace `OPEN` only after user validation.
 | D-012 | Local assignment ownership | DECIDED | Manage individual assignments in Terraform state; leave unmanaged assignments untouched |
 | D-013 | Local simulator integration | DECIDED | Local Terraform provider invokes the Python simulator through a structured subprocess interface |
 | D-014 | Local environment guard | DECIDED | Provider enforces each root's allowed target service-principal IDs, including imports |
+| D-015 | Current PoC scope | DECIDED | IAM only; Kubernetes and Argo CD are out of scope |
 
 ## Recommended way to record a decision
 
@@ -30,6 +31,16 @@ Date: YYYY-MM-DD
 ```
 
 ## Recorded decisions
+
+```text
+Decision: D-002, D-005, D-015 (synthetic GitHub Actions PoC)
+Choice: Use GitHub-hosted Actions to plan PRs and apply after approval and
+merge. Start the remote simulator from the fictional seed and persist the
+simulator and Terraform states in a separate Git branch. Kubernetes and Argo CD
+are out of scope. The real IAM state backend and safeguards remain open.
+Validated by: learner
+Date: 2026-12-01
+```
 
 ```text
 Decision: D-011 through D-014 (local IAM lab)
@@ -101,9 +112,8 @@ Validated by: learner
 Date: 2026-11-30
 ```
 
-This is a future target, not an implemented workflow. The form, approval rules,
-CI/CD platform and long-term Terraform state remain to be designed or selected.
-The existing ownership boundary remains: Terraform and its pipeline manage IAM
-and infrastructure; Argo CD reconciles Kubernetes applications. The current
-offline simulator does not mock Azure providers. Cloud changes remain
-subject to D-004 and the relevant approval gates.
+The synthetic GitHub Actions workflow now implements PR plans and an apply
+after an approved PR is merged. A request form, enterprise approval rules, and
+long-term Terraform state remain to be designed. Kubernetes and Argo CD are
+outside the current IAM-only PoC. The offline simulator does not mock Azure
+providers; cloud changes remain subject to the relevant approval gates.

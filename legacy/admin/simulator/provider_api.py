@@ -2,7 +2,9 @@
 """Structured local-only interface for the Terraform provider."""
 
 import json
+import re
 import sys
+import uuid
 
 from mock_az import (
     EVENTS_FILE,
@@ -17,6 +19,13 @@ from mock_az import (
 
 def run(request):
     operation = request["operation"]
+    kind = request.get("kind", "assignment")
+    if kind == "user":
+        return run_user(request)
+    if kind == "group_membership":
+        return run_group_membership(request)
+    if kind != "assignment":
+        raise LabError(f"Unknown resource kind: {kind}")
     service_id = request["resource_object_id"]
     state = load_state()
     sp = lookup(state["service_principals"], service_id, "service principal")
@@ -47,6 +56,66 @@ def run(request):
         save_state(state)
         return {"found": True}, True
     return {"found": assignment is not None, "assignment": assignment}, False
+
+
+def run_user(request):
+    state = load_state()
+    operation = request["operation"]
+    if operation == "create":
+        name, upn = request["name"], request["upn"]
+        if not isinstance(name, str) or not name.strip():
+            raise LabError("User name must not be empty")
+        if not isinstance(upn, str) or not re.fullmatch(r"[^@\s]+@[^@\s]+\.invalid", upn, re.IGNORECASE):
+            raise LabError("User UPN must use a fictional .invalid domain")
+        if any(user["upn"].lower() == upn.lower() for user in state["users"].values()):
+            raise LabError(f"User UPN already exists: {upn}")
+        user_id = str(uuid.uuid4())
+        user = {"name": name, "upn": upn}
+        state["users"][user_id] = user
+        save_state(state)
+        return {"found": True, "user": {"id": user_id, **user}}, True
+    if operation not in ("read", "delete"):
+        raise LabError(f"Unknown user operation: {operation}")
+    user_id = request["user_id"]
+    user = state["users"].get(user_id)
+    if operation == "delete" and user is not None:
+        referenced = (
+            any(user_id in group["members"] or user_id in group["owners"]
+                for group in state["groups"].values())
+            or any(user_id in app["owners"] for app in state["applications"].values())
+            or any(user_id in sp["owners"] or any(a["principalId"] == user_id for a in sp["assignments"])
+                   for sp in state["service_principals"].values())
+        )
+        if referenced:
+            raise LabError(f"User is still referenced by an IAM relationship: {user_id}")
+        del state["users"][user_id]
+        save_state(state)
+        return {"found": True}, True
+    return {"found": user is not None, "user": {"id": user_id, **user} if user else None}, False
+
+
+def run_group_membership(request):
+    state = load_state()
+    operation = request["operation"]
+    if operation not in ("create", "read", "delete"):
+        raise LabError(f"Unknown group membership operation: {operation}")
+    group_id, user_id = request["group_id"], request["user_id"]
+    group = state["groups"].get(group_id)
+    if group is None:
+        if operation == "create":
+            raise LabError(f"Unknown group: {group_id}")
+        return {"found": False}, False
+    present = user_id in group["members"]
+    if operation == "create":
+        lookup(state["users"], user_id, "user")
+        dispatch(state, ["ad", "group", "member", "add", "--group", group_id, "--member-id", user_id])
+        save_state(state)
+        return {"found": True}, True
+    if operation == "delete" and present:
+        group["members"].remove(user_id)
+        save_state(state)
+        return {"found": True}, True
+    return {"found": present}, False
 
 
 def main():
