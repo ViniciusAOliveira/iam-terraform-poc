@@ -2,14 +2,15 @@
 
 The workflow runs on pull requests, pushes to `main`, and manual dispatch. It
 uses only fictional identities and the dev lab. Pull requests and pushes stop
-at **plan**. A manual run can request a synthetic apply, subject to approval.
+at **plan**. A listed reviewer can manually start a separate synthetic apply
+after reviewing a saved plan.
 
 ```text
 checks: fmt -> validate -> TFLint -> mocked IAM plans -> backend tests
                                                           |
 plan:                 seeded simulator -> simulated HTTP state -> saved plan
                                                           |
-apply (manual opt-in only):       review -> approval -> apply the saved plan
+apply (separate manual run):      review -> manual action -> apply saved plan
 ```
 
 ## What runs
@@ -31,12 +32,11 @@ apply (manual opt-in only):       review -> approval -> apply the saved plan
    state** and simulates lock/unlock. It rejects state writes during planning.
    The simulator seed contains fictional users and groups, but their existence
    does not imply they have been imported into Terraform state.
-5. If explicitly requested in a manual dispatch, the apply job waits on the
-   `synthetic-iam-apply` GitHub environment. After approval, it checks that
-   required reviewers are configured and that this run has an approval for
-   that environment. It restores the same runtime and applies the saved plan,
-   without re-planning. The service accepts locked state writes only during
-   apply; the simulator and backend state are discarded afterward.
+5. A reviewer can manually dispatch an apply run, supplying the ID of the
+   reviewed plan run. The job checks the simulated reviewer allowlist and the
+   selected run, then restores its runtime and applies its saved plan without
+   re-planning. The service accepts locked state writes only during apply;
+   the simulator and backend state are discarded afterward.
 
 Each run starts with fresh state. The IAM module mock plan and the
 local-provider backend plan are
@@ -45,30 +45,34 @@ permissions, drift, locking, or unmanaged-membership behavior.
 
 ## Manual review and synthetic apply
 
-Before requesting an apply, a repository administrator must create the
-`synthetic-iam-apply` environment in GitHub and configure at least one required
-reviewer. Disable administrator bypass; optionally prevent self-review if an
-independent reviewer is required. GitHub's availability of required reviewers
-for private repositories depends on the repository's plan. Without a working
-reviewer rule, the apply fails closed; an environment name alone is not an
-approval. Protect workflow changes and environment settings from unauthorized
-modification.
+1. Run the workflow with `operation = plan`. Open its summary to review the
+   complete readable plan; `plan.tar.txt` is also in the run's artifact.
+2. To approve it, a user listed in `ci/synthetic-reviewers.json` selects
+   **Run workflow**, chooses the same branch, selects `operation = apply`, and
+   enters the reviewed plan run's numeric ID in `plan_run_id`. GitHub requires
+   the user to have permission to dispatch the workflow. To reject the plan,
+   do not start an apply. The selected branch must have this workflow version;
+   until it is merged to the default branch, the UI may show older inputs.
+3. The apply run checks the actor, source workflow, successful plan job,
+   source run, repository, branch, commit and unexpired artifact. It checks
+   the binary plan's checksum and runtime paths before applying that exact
+   plan. The artifact expires after one day. Re-runs cannot apply; start a new
+   manual apply run instead. If the branch commit changes, create and review
+   a new plan.
 
-Run this workflow on the intended branch with `apply_synthetic` enabled. Once
-the plan job succeeds, download `plan.tar.txt` from that run's artifact and
-review it **before** approving its pending environment deployment. The apply
-job uses that run and attempt's immutable artifact, checks the plan checksum,
-commit and runtime paths, and executes the binary plan it contains. The
-artifact expires after one day; a missing or expired artifact fails the job.
-Review and approve a new plan for each run. Re-runs cannot apply: start a new
-workflow run instead, so an earlier approval cannot be reused.
+This is a **simulation**, not a GitHub team or environment protection rule.
+The same user can plan and approve; no independent approval is enforced.
+Anyone able to modify the workflow or allowlist can bypass this simulation.
+Protect those files and branches, and use real deployment protections before
+considering real infrastructure. No real Azure apply is authorized here.
 
 ## Security
 
 - Never put real users, directory IDs, credentials, or real state in this lab.
   The expanded seed uses reserved `.invalid` addresses and fictional IDs.
 - The workflow requires no repository secrets. The apply job additionally
-  has `actions: read` to verify approval; checkout does not persist the token.
+  has `actions: read` to verify and download the selected run's artifact;
+  checkout does not persist the token.
   Untrusted PRs must never receive cloud credentials. The ephemeral HTTP
   service has no authentication or encryption and is suitable only on its
   isolated runner.
@@ -100,7 +104,7 @@ terraform -chdir=terraform/environments/azuread-dev init -backend=false -input=f
 terraform -chdir=terraform/environments/azuread-dev validate
 tflint --chdir=terraform/environments/azuread-dev
 terraform -chdir=terraform/environments/azuread-dev test
-python3 -m unittest ci.test_plan_synthetic -v
+python3 -m unittest ci.test_plan_synthetic ci.test_synthetic_review -v
 python3 ci/plan_synthetic.py plan --runtime /tmp/synthetic-iam-runtime --bundle /tmp/synthetic-plan/plan.tar.gz
 # Inspect /tmp/synthetic-plan/plan.tar.txt before an optional local apply:
 python3 ci/plan_synthetic.py apply --runtime /tmp/synthetic-iam-runtime --bundle /tmp/synthetic-plan/plan.tar.gz

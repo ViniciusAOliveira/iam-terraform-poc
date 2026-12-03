@@ -1,4 +1,5 @@
 name: Synthetic IAM Terraform
+run-name: Synthetic IAM ${{ inputs.operation || 'plan' }} by @${{ github.actor }}
 
 on:
   pull_request:
@@ -6,10 +7,17 @@ on:
     branches: [main]
   workflow_dispatch:
     inputs:
-      apply_synthetic:
-        description: Request an approved synthetic apply after reviewing this run's plan
-        type: boolean
-        default: false
+      operation:
+        description: Create a plan, or manually approve a previously reviewed synthetic plan
+        type: choice
+        options:
+          - plan
+          - apply
+        default: plan
+      plan_run_id:
+        description: Required for apply - run ID of the reviewed plan
+        type: string
+        required: false
 
 permissions:
   contents: read
@@ -20,6 +28,7 @@ env:
 
 jobs:
   checks:
+    if: github.event_name != 'workflow_dispatch' || inputs.operation != 'apply'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -55,7 +64,7 @@ jobs:
       - name: Mock IAM dev root plan
         run: terraform -chdir=terraform/environments/azuread-dev test -no-color
       - name: Check simulated backend
-        run: python3 -m unittest ci.test_plan_synthetic -v
+        run: python3 -m unittest ci.test_plan_synthetic ci.test_synthetic_review -v
 
   plan:
     needs: checks
@@ -77,7 +86,13 @@ jobs:
           python3 ci/plan_synthetic.py plan \
             --runtime "$RUNNER_TEMP/synthetic-iam-runtime" \
             --bundle "$RUNNER_TEMP/synthetic-plan/plan.tar.gz"
-          echo "Review the plan.tar.txt file in this run's synthetic-plan artifact before approving." >> "$GITHUB_STEP_SUMMARY"
+          {
+            echo "## Synthetic Terraform plan"
+            echo "Review this plan before manually approving an apply. Run ID: $GITHUB_RUN_ID"
+            echo '```'
+            cat "$RUNNER_TEMP/synthetic-plan/plan.tar.txt"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:
           name: synthetic-plan-${{ github.run_id }}-${{ github.run_attempt }}
@@ -86,10 +101,8 @@ jobs:
           retention-days: 1
 
   apply:
-    needs: plan
-    if: github.event_name == 'workflow_dispatch' && inputs.apply_synthetic
+    if: github.event_name == 'workflow_dispatch' && inputs.operation == 'apply'
     runs-on: ubuntu-latest
-    environment: synthetic-iam-apply
     permissions:
       contents: read
       actions: read
@@ -97,28 +110,22 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Require actual environment approval
+      - name: Verify simulated reviewer and reviewed plan
+        id: review
         env:
           GH_TOKEN: ${{ github.token }}
+          PLAN_RUN_ID: ${{ inputs.plan_run_id }}
         run: |
-          set -euo pipefail
-          if [[ "$GITHUB_RUN_ATTEMPT" != "1" ]]; then
-            echo "::error::Start a new workflow run to review and approve a new plan."
-            exit 1
-          fi
-          gh api "repos/$GITHUB_REPOSITORY/environments/synthetic-iam-apply" \
-            | jq -e 'any(.protection_rules[]; .type == "required_reviewers" and (.reviewers | length > 0))' > /dev/null \
-            || { echo "::error::The synthetic apply environment must have required reviewers."; exit 1; }
-          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/approvals" \
-            | jq -e 'any(.[]; .state == "approved" and any(.environments[]; .name == "synthetic-iam-apply"))' > /dev/null \
-            || { echo "::error::This run has no synthetic apply environment approval."; exit 1; }
+          python3 ci/verify_synthetic_review.py
       - uses: hashicorp/setup-terraform@v3
         with:
           terraform_version: 1.17.2
           terraform_wrapper: false
       - uses: actions/download-artifact@v4
         with:
-          name: synthetic-plan-${{ github.run_id }}-${{ github.run_attempt }}
+          name: ${{ steps.review.outputs.artifact }}
+          run-id: ${{ steps.review.outputs.plan_run_id }}
+          github-token: ${{ github.token }}
           path: ${{ runner.temp }}/synthetic-plan
       - name: Apply the approved saved plan to the simulator
         run: |
