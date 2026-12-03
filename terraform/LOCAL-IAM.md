@@ -97,6 +97,6 @@ attributes require replacement, and deletion of a user still referenced by an
 IAM relationship fails. Import is not implemented for these two resources.
 The provider is a lab implementation, not an Azure provider or a
 production IAM migration. The separate [GitHub Actions exercise](../ci/README.md)
-starts from a fresh simulator and stores fictional state in a Git branch; it
-does not reuse these local files. A production backend, the remaining
+starts from a fresh simulator and uses an ephemeral state backend; it does not
+reuse these local files. A production backend, the remaining
 memberships, and live-provider behavior are future work.

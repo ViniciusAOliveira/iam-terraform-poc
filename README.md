@@ -5,8 +5,8 @@ Bash to Terraform and a GitHub Actions workflow.
 
 **Current PoC scope:** IAM only. Kubernetes and Argo CD material remains as
 earlier learning material and is not part of the current IAM workflow.
-The [GitHub Actions IAM guide](ci/README.md) describes the fictional PR,
-approval, Terraform apply, and Git-backed snapshot exercise.
+The [GitHub Actions IAM guide](ci/README.md) describes the fictional,
+plan-only workflow and ephemeral simulated backend.
 
 ## Validated scope
 
@@ -15,8 +15,8 @@ approval, Terraform apply, and Git-backed snapshot exercise.
 - **IAM objects:** users, groups, roles, policies, and service/workload identities.
 - **Ownership boundary:** Terraform and GitHub Actions manage fictional IAM;
   Kubernetes and Argo CD are out of scope.
-- **Repository:** one repository with two environments.
-- **Delivery:** GitHub Actions plans PRs and applies after merge.
+- **Repository:** one repository; the current pipeline plans dev only.
+- **Delivery:** GitHub Actions validates, lints and plans; it does not apply.
 - **Scenario:** generic and synthetic; no company-specific data.
 
 ## No unvalidated choices are hidden
@@ -107,7 +107,6 @@ configurations, and the simulator does not mock Terraform providers. A separate
 Terraform exercise uses a local provider to manage persistent fictional state;
 see its [instructions](terraform/LOCAL-IAM.md). A separate earlier experiment
 uses mocked provider tests.
-Local simulator state and command logs are ignored by Git. The separate
-GitHub Actions exercise deliberately stores fictional state in its snapshot
-branch. See the [admin lab guide](legacy/admin/README.md) for setup, safety
-and limitations.
+Local simulator state and command logs are ignored by Git. The GitHub Actions
+exercise uses a fresh ephemeral simulated state and does not publish it. See
+the [admin lab guide](legacy/admin/README.md) for setup, safety and limitations.

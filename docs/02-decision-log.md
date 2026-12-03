@@ -8,7 +8,7 @@ Do not silently choose any open item. Replace `OPEN` only after user validation.
 | D-002 | CI/CD platform | DECIDED | GitHub Actions for the synthetic IAM PoC |
 | D-003 | Environment names | OPEN | Example only: dev/prod or dev/staging |
 | D-004 | Execution target | DECIDED | Run the lab locally first, then add a CSP after selecting and approving the provider. No cloud resources or credentials until that decision is made. |
-| D-005 | Terraform state progression | PARTIAL | Git snapshot for the synthetic GitHub Actions PoC; real IAM backend remains open |
+| D-005 | Terraform state progression | PARTIAL | Ephemeral HTTP simulation for the plan-only GitHub Actions PoC; real IAM backend remains open |
 | D-006 | Kubernetes teaching depth | DECIDED | Existing Kubernetes experience; keep fundamentals brief and review them only as needed. |
 | D-007 | Argo CD bootstrap owner | DECIDED | Manual lab installer for the local learning phase. Production bootstrap ownership is not decided by this choice. |
 | D-008 | Terraform version/tooling | PARTIAL | Terraform 1.17.2 for the local exercise; OpenTofu acceptance remains open |
@@ -31,6 +31,16 @@ Date: YYYY-MM-DD
 ```
 
 ## Recorded decisions
+
+```text
+Decision: D-002, D-005, D-015 (current synthetic GitHub Actions PoC)
+Choice: Stop at plan. Use a fresh fictional simulator and ephemeral HTTP state
+per run; do not apply or publish state. Keep the real IAM backend open.
+Validated by: learner
+Date: 2026-12-03
+```
+
+The following earlier synthetic workflow decision is superseded:
 
 ```text
 Decision: D-002, D-005, D-015 (synthetic GitHub Actions PoC)
@@ -112,8 +122,8 @@ Validated by: learner
 Date: 2026-11-30
 ```
 
-The synthetic GitHub Actions workflow now implements PR plans and an apply
-after a PR is merged. A request form, enterprise approval rules, and
-long-term Terraform state remain to be designed. Kubernetes and Argo CD are
-outside the current IAM-only PoC. The offline simulator does not mock Azure
-providers; cloud changes remain subject to the relevant approval gates.
+The synthetic GitHub Actions workflow currently stops at plan. A request
+form, enterprise approval rules, a future apply process and long-term
+Terraform state remain to be designed. Kubernetes and Argo CD are outside
+the current IAM-only PoC. Mock plans and the local simulator do not prove
+real Azure provider behavior; cloud changes remain subject to approval gates.
