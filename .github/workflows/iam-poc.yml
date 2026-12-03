@@ -5,6 +5,11 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      apply_synthetic:
+        description: Request an approved synthetic apply after reviewing this run's plan
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -14,7 +19,7 @@ env:
   TF_INPUT: "0"
 
 jobs:
-  plan:
+  checks:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -33,15 +38,90 @@ jobs:
           tflint_version: v0.55.1
       - name: Format check
         run: terraform fmt -check -recursive terraform
-      - name: Initialize mock IAM module
+      - name: Initialize IAM module without a backend
         run: terraform -chdir=terraform/modules/azuread-iam init -backend=false -input=false -lockfile=readonly
-      - name: Validate mock IAM module
+      - name: Validate IAM module
         run: terraform -chdir=terraform/modules/azuread-iam validate -no-color
-      - name: Lint mock IAM module
+      - name: Lint IAM module
         run: tflint --chdir=terraform/modules/azuread-iam
       - name: Mock IAM module plans
         run: terraform -chdir=terraform/modules/azuread-iam test -no-color
+      - name: Initialize IAM dev root without a backend
+        run: terraform -chdir=terraform/environments/azuread-dev init -backend=false -input=false -lockfile=readonly
+      - name: Validate IAM dev root
+        run: terraform -chdir=terraform/environments/azuread-dev validate -no-color
+      - name: Lint IAM dev root
+        run: tflint --chdir=terraform/environments/azuread-dev
+      - name: Mock IAM dev root plan
+        run: terraform -chdir=terraform/environments/azuread-dev test -no-color
       - name: Check simulated backend
         run: python3 -m unittest ci.test_plan_synthetic -v
-      - name: Plan against simulated remote state
-        run: python3 ci/plan_synthetic.py
+
+  plan:
+    needs: checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: providers/local-iam/go.mod
+          cache-dependency-path: providers/local-iam/go.sum
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.17.2
+          terraform_wrapper: false
+      - name: Save plan against simulated remote state
+        run: |
+          python3 ci/plan_synthetic.py plan \
+            --runtime "$RUNNER_TEMP/synthetic-iam-runtime" \
+            --bundle "$RUNNER_TEMP/synthetic-plan/plan.tar.gz"
+          echo "Review the plan.tar.txt file in this run's synthetic-plan artifact before approving." >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: synthetic-plan-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/synthetic-plan/
+          if-no-files-found: error
+          retention-days: 1
+
+  apply:
+    needs: plan
+    if: github.event_name == 'workflow_dispatch' && inputs.apply_synthetic
+    runs-on: ubuntu-latest
+    environment: synthetic-iam-apply
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Require actual environment approval
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_RUN_ATTEMPT" != "1" ]]; then
+            echo "::error::Start a new workflow run to review and approve a new plan."
+            exit 1
+          fi
+          gh api "repos/$GITHUB_REPOSITORY/environments/synthetic-iam-apply" \
+            | jq -e 'any(.protection_rules[]; .type == "required_reviewers" and (.reviewers | length > 0))' > /dev/null \
+            || { echo "::error::The synthetic apply environment must have required reviewers."; exit 1; }
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/approvals" \
+            | jq -e 'any(.[]; .state == "approved" and any(.environments[]; .name == "synthetic-iam-apply"))' > /dev/null \
+            || { echo "::error::This run has no synthetic apply environment approval."; exit 1; }
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.17.2
+          terraform_wrapper: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: synthetic-plan-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/synthetic-plan
+      - name: Apply the approved saved plan to the simulator
+        run: |
+          python3 ci/plan_synthetic.py apply \
+            --runtime "$RUNNER_TEMP/synthetic-iam-runtime" \
+            --bundle "$RUNNER_TEMP/synthetic-plan/plan.tar.gz"
