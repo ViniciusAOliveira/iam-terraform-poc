@@ -42,15 +42,18 @@ class TerraformLocalTests(unittest.TestCase):
         self.env["TF_CLI_CONFIG_FILE"] = str(config)
         shutil.copytree(ADMIN / "simulator", self.root / "legacy" / "admin" / "simulator",
                         ignore=shutil.ignore_patterns("__pycache__"))
-        shutil.copytree(ROOT / "terraform" / "modules" / "app-role-memberships",
-                        self.root / "terraform" / "modules" / "app-role-memberships")
-        for environment in ("dev", "prod"):
-            shutil.copytree(ROOT / "terraform" / "environments" / environment,
-                            self.root / "terraform" / "environments" / environment,
-                            ignore=shutil.ignore_patterns(".terraform", "*.tfstate", "*.tfstate.*"))
+        for module_name in ("app-role-memberships", "group-memberships", "users"):
+            shutil.copytree(
+                ROOT / "terraform" / "modules" / module_name,
+                self.root / "terraform" / "modules" / module_name,
+            )
+        shutil.copytree(
+            ROOT / "terraform" / "environments" / "dev",
+            self.root / "terraform" / "environments" / "dev",
+            ignore=shutil.ignore_patterns(".terraform", "*.tfstate", "*.tfstate.*"),
+        )
         self.run_command(["python3", str(ADMIN / "simulator" / "lab.py"), "init"])
-        for environment in ("dev", "prod"):
-            self.terraform(environment, "get")
+        self.terraform("dev", "get")
 
     def run_command(self, command, *, env=None, input=None, expected=0, cwd=None):
         result = subprocess.run(command, cwd=cwd, env=env or self.env, input=input,
@@ -89,7 +92,6 @@ class TerraformLocalTests(unittest.TestCase):
             self.assertTrue(set(seed["groups"][group_id]["members"]).issubset(members))
             self.assertTrue({users[f"{name}@example.invalid"] for name in names}.issubset(members))
         self.terraform("dev", "plan", "-detailed-exitcode", "-input=false")
-        self.terraform("prod", "plan", "-detailed-exitcode", "-input=false")
 
         state_file = self.state_dir / "state.json"
         backup = self.state_dir / "state.saved"

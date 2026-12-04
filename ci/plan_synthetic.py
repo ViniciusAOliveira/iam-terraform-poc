@@ -118,8 +118,9 @@ def prepare(runtime, env):
     root.mkdir(parents=True)
     for source in (ROOT / "terraform" / "environments" / "dev").glob("*.tf"):
         shutil.copy2(source, root / source.name)
-    module = runtime / "terraform" / "modules" / "app-role-memberships"
-    shutil.copytree(ROOT / "terraform" / "modules" / "app-role-memberships", module)
+    for module_name in ("app-role-memberships", "group-memberships", "users"):
+        module = runtime / "terraform" / "modules" / module_name
+        shutil.copytree(ROOT / "terraform" / "modules" / module_name, module)
     (root / "backend.tf").write_text('terraform {\n  backend "http" {}\n}\n', encoding="utf-8")
     mirror = runtime / "provider-mirror"
     provider_dir = mirror / "registry.terraform.io" / "local" / "localiam" / "0.1.0" / "linux_amd64"
@@ -159,8 +160,9 @@ def main():
         raise FileExistsError(f"Refusing to overwrite runtime directory: {runtime}")
     if args.operation == "plan" and bundle.exists():
         raise FileExistsError(f"Refusing to overwrite plan bundle: {bundle}")
-    if runtime == ROOT or ROOT.is_relative_to(runtime) or bundle.is_relative_to(runtime):
-        raise ValueError("Runtime must be a dedicated directory and bundle must be outside it")
+    if (runtime == ROOT or runtime.is_relative_to(ROOT) or ROOT.is_relative_to(runtime)
+            or bundle.is_relative_to(ROOT) or bundle.is_relative_to(runtime)):
+        raise ValueError("Runtime and plan bundle must be dedicated paths outside the checkout")
 
     runtime.mkdir(parents=True)
     env = terraform_env(runtime)
@@ -186,7 +188,6 @@ def main():
         server = ThreadingHTTPServer(("127.0.0.1", PORT), StateHandler)
         thread = threading.Thread(target=server.serve_forever, daemon=True)
         thread.start()
-        root = runtime / "terraform" / "environments" / "dev"
         if args.operation == "plan":
             root = prepare(runtime, env)
             run([
@@ -209,8 +210,11 @@ def main():
             (runtime / "manifest.json").write_text(json.dumps(metadata, indent=2) + "\n", encoding="utf-8")
             with tarfile.open(bundle, "x:gz", dereference=True) as archive:
                 archive.add(runtime, arcname=".")
+            if StateHandler.state_writes:
+                raise RuntimeError("The plan unexpectedly wrote simulator state")
             print(f"Saved synthetic plan SHA-256: {metadata['plan_sha256']}")
         else:
+            root = runtime / "terraform" / "environments" / "dev"
             run(["terraform", f"-chdir={root}", "apply", "-input=false", "-no-color",
                  str(runtime / "tfplan")], env=env)
             if not StateHandler.state_writes:

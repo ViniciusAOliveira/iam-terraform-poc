@@ -1,29 +1,16 @@
 locals {
-  assignments = {
-    portal_reader_viewers = {
-      resource_object_id  = "30000000-0000-4000-8000-000000000001"
-      app_role_id         = "70000000-0000-4000-8000-000000000001"
-      principal_object_id = "20000000-0000-4000-8000-000000000003"
-    }
+  assignments = merge(local.reader_assignments, local.editor_assignments)
+  group_memberships = merge(
+    local.dev_app_users_memberships,
+    local.dev_readers_memberships,
+    local.developers_memberships,
+  )
+}
 
-    portal_editor_dev_app_users = {
-      resource_object_id  = "30000000-0000-4000-8000-000000000001"
-      app_role_id         = "70000000-0000-4000-8000-000000000002"
-      principal_object_id = "20000000-0000-4000-8000-000000000004"
-    }
-
-    portal_reader_dev_readers = {
-      resource_object_id  = "30000000-0000-4000-8000-000000000001"
-      app_role_id         = "70000000-0000-4000-8000-000000000001"
-      principal_object_id = "20000000-0000-4000-8000-000000000006"
-    }
-
-    portal_editor_developers = {
-      resource_object_id  = "30000000-0000-4000-8000-000000000001"
-      app_role_id         = "70000000-0000-4000-8000-000000000002"
-      principal_object_id = "20000000-0000-4000-8000-000000000002"
-    }
-  }
+module "group_memberships" {
+  source      = "../../modules/group-memberships"
+  memberships = local.group_memberships
+  user_ids    = module.users.user_ids
 }
 
 module "app_role_memberships" {

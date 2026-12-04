@@ -52,6 +52,21 @@ class SyntheticBackendTests(unittest.TestCase):
         error.exception.close()
         self.assertEqual(self.request("/lock", "UNLOCK", {"ID": "first"})[0], 200)
 
+    def test_plan_rejects_state_writes(self):
+        state = {"version": 4, "resources": ["synthetic"]}
+        with self.assertRaises(HTTPError) as error:
+            self.request("/state?ID=wrong", "POST", state)
+        self.assertEqual(error.exception.code, 405)
+        error.exception.close()
+        self.request("/lock", "LOCK", {"ID": "first"})
+        with self.assertRaises(HTTPError) as error:
+            self.request("/state?ID=first", "POST", state)
+        self.assertEqual(error.exception.code, 405)
+        error.exception.close()
+        self.request("/lock", "UNLOCK", {"ID": "first"})
+        self.assertEqual(json.loads(self.request("/state")[1])["resources"], [])
+        self.assertEqual(StateHandler.state_writes, 0)
+
     def test_apply_requires_matching_lock_for_state_write(self):
         StateHandler.allow_write = True
         state = {"version": 4, "resources": ["synthetic"]}

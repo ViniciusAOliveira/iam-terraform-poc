@@ -95,10 +95,7 @@ not the complete Azure CLI or Microsoft Graph. Tests check the no-fallback
 boundary, pagination, additions, removals, repeated runs and failure paths.
 Do not substitute real credentials or remove these boundaries.
 
-The `.tf.example` files are deliberately not loadable Terraform configuration.
 Terraform providers do not use the `az` shell function. The
 [local Terraform exercise](../../terraform/LOCAL-IAM.md) uses a dedicated
-provider and the same simulator state. The earlier
-[mocked-provider exercise](terraform/app-role-memberships/README.md) does not
-change simulator state. Do not point a real Azure provider or an unmodified
-production script at this lab.
+provider and the same simulator state. Do not point a real Azure provider or
+an unmodified production script at this lab.

@@ -1,27 +1,11 @@
 name: Synthetic IAM Terraform
-run-name: Synthetic IAM ${{ inputs.operation || 'plan' }} by @${{ github.actor }}
+run-name: Synthetic IAM plan and approval-gated apply by @${{ github.actor }}
 
 on:
   pull_request:
   push:
     branches: [main]
   workflow_dispatch:
-    inputs:
-      operation:
-        description: Create a plan, or manually approve a previously reviewed synthetic plan
-        type: choice
-        options:
-          - plan
-          - apply
-        default: plan
-      plan_run_id:
-        description: Required for apply - run ID of the reviewed plan
-        type: string
-        required: false
-      plan_attempt:
-        description: Required for apply - attempt number shown in the reviewed plan summary
-        type: string
-        default: "1"
 
 permissions:
   contents: read
@@ -32,7 +16,6 @@ env:
 
 jobs:
   checks:
-    if: github.event_name != 'workflow_dispatch' || inputs.operation != 'apply'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -68,7 +51,7 @@ jobs:
       - name: Mock IAM dev root plan
         run: terraform -chdir=terraform/environments/azuread-dev test -no-color
       - name: Check simulated backend
-        run: python3 -m unittest ci.test_plan_synthetic ci.test_synthetic_review -v
+        run: python3 -m unittest ci.test_plan_synthetic -v
 
   plan:
     needs: checks
@@ -85,15 +68,14 @@ jobs:
         with:
           terraform_version: 1.17.2
           terraform_wrapper: false
-      - name: Save plan against simulated remote state
+      - name: Create plan against simulated remote state
         run: |
           python3 ci/plan_synthetic.py plan \
             --runtime "$RUNNER_TEMP/synthetic-iam-runtime" \
             --bundle "$RUNNER_TEMP/synthetic-plan/plan.tar.gz"
           {
             echo "## Synthetic Terraform plan"
-            echo "Review this plan before manually approving an apply."
-            echo "Plan run ID: $GITHUB_RUN_ID; attempt: $GITHUB_RUN_ATTEMPT"
+            echo "Review this plan. A separate approval is required before the synthetic apply job proceeds."
             echo '```'
             cat "$RUNNER_TEMP/synthetic-plan/plan.tar.txt"
             echo '```'
@@ -103,37 +85,27 @@ jobs:
           name: synthetic-plan-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/synthetic-plan/
           if-no-files-found: error
-          retention-days: 1
+          retention-days: 7
 
   apply:
-    if: github.event_name == 'workflow_dispatch' && inputs.operation == 'apply'
+    needs: plan
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      actions: read
+    environment:
+      name: synthetic-iam-apply
+      url: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Verify simulated reviewer and reviewed plan
-        id: review
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PLAN_RUN_ID: ${{ inputs.plan_run_id }}
-          PLAN_ATTEMPT: ${{ inputs.plan_attempt }}
-        run: |
-          python3 ci/verify_synthetic_review.py
       - uses: hashicorp/setup-terraform@v3
         with:
           terraform_version: 1.17.2
           terraform_wrapper: false
       - uses: actions/download-artifact@v4
         with:
-          name: ${{ steps.review.outputs.artifact }}
-          run-id: ${{ steps.review.outputs.plan_run_id }}
-          github-token: ${{ github.token }}
+          name: synthetic-plan-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/synthetic-plan
-      - name: Apply the approved saved plan to the simulator
+      - name: Apply the reviewed saved plan to the synthetic simulator
         run: |
           python3 ci/plan_synthetic.py apply \
             --runtime "$RUNNER_TEMP/synthetic-iam-runtime" \

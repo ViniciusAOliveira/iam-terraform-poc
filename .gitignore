@@ -9,7 +9,6 @@
 *.tfbackend
 crash.log
 .terraform.lock.hcl
-!legacy/admin/terraform/app-role-memberships/.terraform.lock.hcl
 !terraform/modules/azuread-iam/.terraform.lock.hcl
 !terraform/environments/azuread-dev/.terraform.lock.hcl
 
@@ -20,7 +19,6 @@ crash.log
 *.key
 
 # Synthetic local state
-legacy/bash/.mock-state/
 legacy/admin/.mock-state/
 legacy/admin/**/__pycache__/
 

@@ -1,114 +1,58 @@
-# IAM Terraform Learning POC
+# IAM Terraform Migration POC
 
-A guided, learn-by-doing project for migrating synthetic IAM automation from
-Bash to Terraform and a GitHub Actions workflow.
+A synthetic, review-focused proof of concept for migrating IAM automation to
+Terraform and validating changes with GitHub Actions.
 
-**Current PoC scope:** IAM only. Kubernetes and Argo CD material remains as
-earlier learning material and is not part of the current IAM workflow.
-The [GitHub Actions IAM guide](ci/README.md) describes the fictional,
-approval-gated synthetic workflow and ephemeral simulated backend.
+## Scope
 
-## Validated scope
-
-- **Purpose:** short learning POC, concepts first and practical work second.
-- **Future cloud/IAM targets:** AWS IAM and Azure/Microsoft Entra/Azure RBAC.
-- **IAM objects:** users, groups, roles, policies, and service/workload identities.
-- **Ownership boundary:** Terraform and GitHub Actions manage fictional IAM;
-  Kubernetes and Argo CD are out of scope.
-- **Repository:** one repository; the current pipeline plans dev only.
-- **Delivery:** GitHub Actions validates, lints and plans; an optional,
-  manually approved apply targets only the fictional simulator.
-- **Scenario:** generic and synthetic; no company-specific data.
-
-## No unvalidated choices are hidden
-
-The following remain open and are recorded in `docs/02-decision-log.md`:
-
-1. AWS IAM first, Azure/Entra first, or both together.
-2. Final environment names.
-3. A production Terraform state backend.
-
-The execution sequence is decided: run the synthetic lab first, then add a
-cloud service provider after selecting and approving one. The local IAM roots
-are named `dev` and `prod`; the final cloud environment names remain open.
+- IAM only; Kubernetes and Argo CD are out of scope.
+- Synthetic identities and simulator data only; no company data or live cloud
+  changes.
+- Terraform and GitHub Actions are the delivery path.
+- CI formats, validates, lints, runs mock/unit checks, and creates a plan.
+  Every successful plan queues an environment-gated apply to the fictional
+  simulator; no cloud apply is configured.
+- AWS-versus-Azure provider order and a production state backend remain open;
+  see [the decision log](docs/02-decision-log.md).
 
 ## Repository map
 
 ```text
 .
-├── PROJECT_PROMPT.md              # Reusable AI tutor/project prompt
-├── docs/
-│   ├── 00-validated-scope.md      # Confirmed requirements
-│   ├── 01-concepts.md             # Terraform/Argo CD ownership model
-│   ├── 02-decision-log.md         # Open decisions; do not assume
-│   └── 03-learning-path.md        # Progressive lab modules
-├── legacy/bash/                   # Safe synthetic legacy IAM automation
-├── legacy/admin/                  # Offline synthetic Azure admin lab
-├── terraform/                     # Terraform roots, modules, and local IAM lab
-├── providers/                     # Local-only IAM Terraform provider
-├── gitops/                        # Demo app, overlays, and Argo CD templates
-├── ci/                            # Synthetic IAM workflow, tests, and guide
-├── scripts/                       # Local validation helpers
-└── Makefile                       # Convenience commands
+├── docs/                         # Validated scope and current decisions
+├── legacy/admin/                 # Synthetic source scripts and offline simulator
+├── providers/local-iam/          # Local-only Terraform provider for the lab
+├── terraform/
+│   ├── environments/dev/         # Local IAM exercise
+│   ├── environments/azuread-dev/ # AzureAD draft root; mock checks only
+│   └── modules/                  # Local and provider-specific IAM modules
+├── ci/                           # Plan-only workflow helper and tests
+├── .github/workflows/            # GitHub Actions validation and plan
+├── scripts/check.sh              # Local non-cloud checks
+└── Makefile
 ```
 
 ## Start here
 
-1. Read the [GitHub Actions IAM guide](ci/README.md) for the current PoC.
-2. Try the [local Terraform IAM exercise](terraform/LOCAL-IAM.md).
-3. Optionally run the safe legacy simulation:
+1. Read [the validated scope](docs/00-validated-scope.md) and
+   [the decision log](docs/02-decision-log.md).
+2. Read the [synthetic admin lab guide](legacy/admin/README.md) for the source
+   workflow and simulator boundaries.
+3. Read the [local Terraform exercise](terraform/LOCAL-IAM.md) for the dev
+   migration, state moves, and safe local testing.
+4. Read the [GitHub Actions guide](ci/README.md) for validation and plan
+   behavior.
+5. Run `make check` for local checks. The workflow performs Terraform
+   formatting, validation, linting, mock tests, simulator tests, and a
+   synthetic dev plan.
 
-   ```bash
-   make legacy-demo
-   ```
+## Safety boundaries
 
-4. Inspect the generated local JSON under `legacy/bash/.mock-state/`.
-5. Try the separate offline Azure admin scenario (WSL, Bash and Python 3):
-
-   ```bash
-   python3 legacy/admin/simulator/lab.py init
-   python3 legacy/admin/simulator/lab.py run-all
-   python3 legacy/admin/simulator/lab.py events --changes
-   python3 legacy/admin/simulator/lab.py show
-   ```
-
-   The first command initializes fictional state and refuses to overwrite an existing lab. See the [admin lab guide](legacy/admin/README.md) for individual scripts, failure testing, resetting the local state and limitations. This is a simplified reconstruction, not a complete copy of the source admin folder.
-
-The steps below are retained from the earlier Kubernetes learning scaffold and
-are **not required** for the current IAM-only PoC.
-
-6. Render and compare the two Kubernetes overlays:
-
-   ```bash
-   kubectl kustomize gitops/apps/demo/overlays/environment-a
-   kubectl kustomize gitops/apps/demo/overlays/environment-b
-   ```
-
-7. Read `gitops/README.md` before connecting a cluster, then follow `docs/03-learning-path.md` in order. The first Argo CD sync requires a disposable cluster and a Git remote for this repository.
-8. Read `PROJECT_PROMPT.md` and use it to start Module 0 with an AI tutor.
-9. Validate the repository:
-
-   ```bash
-   make check
-   ```
-
-If Make is not installed, run `bash scripts/check.sh` instead. Use WSL as the lab shell (including for Docker/Kubernetes commands). The optional admin PowerShell example is the exception; see its guide. The repository check requires Bash and `kubectl` with Kustomize support; the offline admin lab itself does not require Kubernetes or cloud credentials. With the repository on the Windows drive, enter it from WSL under `/mnt/c/...`.
-
-## Lab boundaries
-
-The repository is a learning scaffold, not a turnkey enterprise platform or production deployment. The Argo CD examples demonstrate a restricted AppProject and hardened sample workload; SSO, HA, multi-cluster registration, policy enforcement, secret integration, observability, and disaster recovery are guided design exercises, not preconfigured services. Do not connect real cloud credentials or a shared/production cluster until the relevant decision gates and safeguards are reviewed.
-
-## Safety
-
-The initial Bash artifact does **not** call AWS, Azure, Kubernetes, or any remote API. It writes only to a local ignored directory. Cloud credentials are not required for this initial version.
-
-The separate `legacy/admin/` scenario runs fictional Azure administration
-scripts against an offline simulator. Its `.tf.example` files are not loadable
-configurations, and the simulator does not mock Terraform providers. A separate
-Terraform exercise uses a local provider to manage persistent fictional state;
-see its [instructions](terraform/LOCAL-IAM.md). A separate earlier experiment
-uses mocked provider tests.
-Local simulator state and command logs are ignored by Git. The GitHub Actions
-exercise uses a fresh ephemeral simulated state and publishes a synthetic-only
-plan bundle for review. See the [admin lab guide](legacy/admin/README.md) for
-setup, safety and limitations.
+The simulator and local provider use fictional data and do not call Azure or
+Microsoft Graph. The AzureAD configuration is a draft checked with mocked providers; it is not
+applied. The GitHub Actions workflow applies only the saved plan to a temporary
+fictional simulator after approval through the `synthetic-iam-apply`
+environment. Configure required reviewers for that environment. The
+simulator, Terraform state, and plan artifact are synthetic and temporary. Do
+not add real identities, credentials, remote state, or live-cloud apply steps
+without separate review and approval.
