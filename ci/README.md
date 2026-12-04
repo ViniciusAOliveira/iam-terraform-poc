@@ -1,30 +1,37 @@
 # Synthetic IAM GitHub Actions
 
-The plan workflow runs on pull requests, pushes to `main`, and manual
-dispatch. It checks the Terraform configuration and creates a synthetic dev
-plan; it never applies. A separate manual workflow applies an exact saved
-plan to the simulator only after someone reviews it and dispatches the apply
-workflow with the successful `main` run ID and the confirmation `APPLY`.
+The workflow runs on pull requests, pushes to `main`, and manual dispatch.
+Pull requests and pushes only create a synthetic dev plan. A manual run on
+`main` takes one ticket number and, after environment approval, applies that
+run's exact saved plan to the simulator.
 
-The manual workflow must be merged to the default branch before it can be
-dispatched from GitHub Actions. Its manual dispatch is the approval action;
-no GitHub Environment protection rule is required.
+Before using apply, configure the GitHub Environment `synthetic-apply` with
+at least one required reviewer under Settings > Environments. The workflow
+checks for this rule and fails closed if it is missing. Required reviewers
+for private repositories require GitHub Enterprise; check GitHub's current
+environment protection availability for your plan. The
+workflow must be merged to the default branch before the new dispatch input
+is available in the Actions UI.
 
 ## What runs
 
-1. Checks run `terraform fmt`, validation, TFLint, AzureAD mock-provider tests,
+1. The input job converts the checked-in synthetic ticket snapshot into a
+   Terraform variables artifact. In parallel, checks run `terraform fmt`,
+   validation, TFLint, AzureAD mock-provider tests,
    and unit tests for the HTTP backend. AzureAD tests run with the backend
    disabled and do not call Azure.
 2. The plan workflow builds the local-only provider, starts a fresh simulator
    and loopback HTTP backend, and creates a dev plan from empty Terraform
-   state. The readable plan appears in the run summary and in a seven-day
-   artifact.
-3. After the changes are on `main`, inspect a successful plan run and note
-   its run ID. In Actions, dispatch **Synthetic IAM Apply** with that run ID
-   and enter `APPLY`. The workflow accepts only a successful plan run from
-   `main`, downloads the artifact from that run attempt, checks the saved
-   plan commit and checksum, then applies the plan without re-planning.
-4. The HTTP backend accepts state writes only during manual apply. The
+   state using that input artifact. The readable plan appears in the run
+   summary and in a seven-day artifact.
+3. After the changes are on `main`, dispatch **Synthetic IAM Terraform** on
+   `main` and enter one exact ticket number from `ci/tickets.json`. The input
+   job rejects missing or unknown numbers. Once planning succeeds, a required
+   reviewer inspects the plan and approves the `synthetic-apply` job in the
+   same run. The job checks the saved plan commit and checksum and applies it
+   without re-planning. The ticket confirms the entire snapshot plan, not
+   only the named ticket. Manual runs on other branches remain plan-only.
+4. The HTTP backend accepts state writes only during the approved apply. The
    temporary simulator, Terraform state, and runtime are discarded when the
    job finishes. Plan artifacts expire after seven days; rerun the plan if
    its artifact has expired.
@@ -33,12 +40,55 @@ The AzureAD mock tests and local-provider simulator validate separate
 configurations. Neither establishes real Azure provider behavior, import,
 cloud permissions, drift handling, or production state safety.
 
+## Synthetic ticket input
+
+`ci/tickets.json` is a complete fictional snapshot, not an incremental event
+batch. Each ticket has the ID and the nine fields shown in the fixture.
+`ci/ticket_input.py` validates the schema, distinct ticket IDs, fictional
+identity formats, `New` requests with `Unlimited` validity, and an exact
+application/selection mapping. Unknown or invalid input fails the job.
+
+All example mappings deliberately point to the simulator's fictional dev
+reader group, including the production-looking application label. They are
+not approved real-world mappings or evidence of access approval. The
+converter creates fictional `.invalid` users and group memberships, with
+stable relationship keys; multiple tickets requesting the same relationship
+produce one membership. The original tickets remain the source of ticket
+references. Generated variable files are not committed.
+
+Run locally with dedicated, unused paths outside the checkout:
+
+```bash
+python3 ci/ticket_input.py --tickets ci/tickets.json --output /tmp/tickets.tfvars.json
+python3 ci/plan_synthetic.py plan \
+  --runtime /tmp/synthetic-iam-runtime \
+  --bundle /tmp/synthetic-plan/plan.tar.gz \
+  --ticket-vars /tmp/tickets.tfvars.json
+```
+
+Omitting `--ticket-vars` preserves the original simulator plan. Apply the
+saved plan as described below; do not pass ticket variables to apply.
+The workflow retains its input artifact for seven days, independently of
+the plan artifact.
+If using a persistent local simulator state, continue supplying the complete
+ticket snapshot on every plan: omitting it would plan removal of previously
+managed ticket relationships and users.
+
+This implementation has no external ticket integration, identity lookup,
+approval verification, expiry, revocation, or persistent access inventory.
+Do not use it with real tickets or a live provider. Before a real integration,
+design approved mappings and identity resolution, access lifecycle including
+overlapping requests, audit, retention, state ownership and protected
+deployment gates. Never treat a missing ticket in an incremental batch as a
+revocation.
+
 ## Safety
 
 - Use only fictional `.invalid` identities and synthetic IDs.
-- The workflows require no cloud credentials or repository secrets.
-- The apply workflow uses the built-in token only to read a successful plan
-  run's artifact. The manual dispatcher is the explicit approval action.
+- The workflow requires no cloud credentials or repository secrets. Its
+  built-in token reads the environment configuration and checkout.
+- The ticket number is a reference, not evidence of access approval.
+  Reviewers must inspect the full plan before approving the environment job.
 - The HTTP state service is unauthenticated and unencrypted; it binds to
   loopback and is suitable only for this isolated synthetic runner.
 - The artifact includes a binary plan and simulator runtime. Plans may

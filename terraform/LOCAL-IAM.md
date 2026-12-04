@@ -58,6 +58,10 @@ and simulator state are ignored by Git. Do not run the Bash membership scripts
 and Terraform as simultaneous owners of the same groups or assignments; the
 scripts can remove relationships Terraform manages.
 
+The CI plan additionally includes the synthetic ticket input described in
+the [input stage guide](../ci/README.md#synthetic-ticket-input). The local
+commands above omit it and retain the original four-user configuration.
+
 ## Import
 
 Only import an existing assignment that the selected root is intended to own.
