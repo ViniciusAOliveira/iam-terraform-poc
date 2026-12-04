@@ -1,34 +1,33 @@
 # Synthetic IAM GitHub Actions
 
-The workflow runs on pull requests, pushes to `main`, and manual dispatch.
-Every successful plan queues the apply job. That job waits for approval
-through a protected GitHub Environment, then applies the exact saved plan to
-the fictional simulator. There is no conditional input or event branch that
-skips the apply job after a successful plan; failed checks or plans correctly
-prevent it from running.
+The plan workflow runs on pull requests, pushes to `main`, and manual
+dispatch. It checks the Terraform configuration and creates a synthetic dev
+plan; it never applies. A separate manual workflow applies an exact saved
+plan to the simulator only after someone reviews it and dispatches the apply
+workflow with the successful `main` run ID and the confirmation `APPLY`.
 
-## Required repository setup
-
-Create the GitHub Environment named `synthetic-iam-apply` and configure
-required reviewers. Enable **Prevent self-review** if the plan author must not
-approve their own apply. Without required reviewers on this environment,
-GitHub will not pause the apply job for approval.
+The manual workflow must be merged to the default branch before it can be
+dispatched from GitHub Actions. Its manual dispatch is the approval action;
+no GitHub Environment protection rule is required.
 
 ## What runs
 
 1. Checks run `terraform fmt`, validation, TFLint, AzureAD mock-provider tests,
    and unit tests for the HTTP backend. AzureAD tests run with the backend
    disabled and do not call Azure.
-2. The plan job builds the local-only provider, starts a fresh simulator and
-   loopback HTTP backend, and creates a dev plan from empty Terraform state.
-   The readable plan is included in the run summary and in a seven-day artifact.
-3. The apply job is queued after a successful plan and pauses at
-   `synthetic-iam-apply`. After approval, it downloads and verifies the plan
-   artifact, then applies that exact saved plan to the simulator without
-   re-planning. The HTTP backend accepts state writes only during this job.
-4. The temporary simulator, Terraform state, and runtime are discarded when
-   the job finishes. The plan artifact is synthetic-only and expires after
-   seven days.
+2. The plan workflow builds the local-only provider, starts a fresh simulator
+   and loopback HTTP backend, and creates a dev plan from empty Terraform
+   state. The readable plan appears in the run summary and in a seven-day
+   artifact.
+3. After the changes are on `main`, inspect a successful plan run and note
+   its run ID. In Actions, dispatch **Synthetic IAM Apply** with that run ID
+   and enter `APPLY`. The workflow accepts only a successful plan run from
+   `main`, downloads the artifact from that run attempt, checks the saved
+   plan commit and checksum, then applies the plan without re-planning.
+4. The HTTP backend accepts state writes only during manual apply. The
+   temporary simulator, Terraform state, and runtime are discarded when the
+   job finishes. Plan artifacts expire after seven days; rerun the plan if
+   its artifact has expired.
 
 The AzureAD mock tests and local-provider simulator are separate exercises.
 Neither establishes real Azure provider behavior, import, cloud permissions,
@@ -37,16 +36,17 @@ drift handling, or production state safety.
 ## Safety
 
 - Use only fictional `.invalid` identities and synthetic IDs.
-- The workflow requires no cloud credentials or repository secrets.
+- The workflows require no cloud credentials or repository secrets.
+- The apply workflow uses the built-in token only to read a successful plan
+  run's artifact. The manual dispatcher is the explicit approval action.
 - The HTTP state service is unauthenticated and unencrypted; it binds to
   loopback and is suitable only for this isolated synthetic runner.
 - The artifact includes a binary plan and simulator runtime. Plans may
   contain sensitive values even when output is redacted. Keep this workflow
   synthetic-only.
-- Approval gates this simulator apply; it does not authorize or configure a
-  live-cloud apply.
-- Before adding live cloud work, separately review provider choice, access
-  controls, backend security, locking, recovery, and deployment approvals.
+- This workflow never applies to live cloud resources. Before adding live
+  cloud work, separately review provider choice, access controls, backend
+  security, locking, recovery, and deployment approvals.
 
 ## Run locally
 
@@ -76,4 +76,4 @@ python3 ci/plan_synthetic.py apply \
 
 Choose unused paths. The helper removes its runtime after each command and
 leaves the plan bundle and readable rendering for review. Local apply has no
-GitHub approval gate and affects only the temporary simulator.
+GitHub dispatch confirmation and affects only the temporary simulator.

@@ -1,5 +1,5 @@
 name: Synthetic IAM Terraform
-run-name: Synthetic IAM plan and approval-gated apply by @${{ github.actor }}
+run-name: Synthetic IAM plan by @${{ github.actor }}
 
 on:
   pull_request:
@@ -75,7 +75,7 @@ jobs:
             --bundle "$RUNNER_TEMP/synthetic-plan/plan.tar.gz"
           {
             echo "## Synthetic Terraform plan"
-            echo "Review this plan. A separate approval is required before the synthetic apply job proceeds."
+            echo "Review this saved plan. To apply it, manually dispatch the Synthetic IAM Apply workflow with this run ID."
             echo '```'
             cat "$RUNNER_TEMP/synthetic-plan/plan.tar.txt"
             echo '```'
@@ -86,27 +86,3 @@ jobs:
           path: ${{ runner.temp }}/synthetic-plan/
           if-no-files-found: error
           retention-days: 7
-
-  apply:
-    needs: plan
-    runs-on: ubuntu-latest
-    environment:
-      name: synthetic-iam-apply
-      url: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: hashicorp/setup-terraform@v3
-        with:
-          terraform_version: 1.17.2
-          terraform_wrapper: false
-      - uses: actions/download-artifact@v4
-        with:
-          name: synthetic-plan-${{ github.run_id }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/synthetic-plan
-      - name: Apply the reviewed saved plan to the synthetic simulator
-        run: |
-          python3 ci/plan_synthetic.py apply \
-            --runtime "$RUNNER_TEMP/synthetic-iam-runtime" \
-            --bundle "$RUNNER_TEMP/synthetic-plan/plan.tar.gz"

@@ -153,6 +153,7 @@ def main():
     parser.add_argument("operation", choices=("plan", "apply"))
     parser.add_argument("--runtime", required=True, type=Path)
     parser.add_argument("--bundle", required=True, type=Path)
+    parser.add_argument("--expected-commit")
     args = parser.parse_args()
     runtime = args.runtime.resolve()
     bundle = args.bundle.resolve()
@@ -180,7 +181,10 @@ def main():
             metadata = json.loads((runtime / "manifest.json").read_text(encoding="utf-8"))
             if metadata["runtime"] != str(runtime) or metadata["source"] != str(ROOT):
                 raise ValueError("Saved plan requires the same runtime and checkout paths")
-            if metadata["commit"] != os.environ.get("GITHUB_SHA", ""):
+            expected_commit = args.expected_commit
+            if expected_commit is None:
+                expected_commit = os.environ.get("GITHUB_SHA", "")
+            if metadata["commit"] != expected_commit:
                 raise ValueError("Saved plan commit does not match the current checkout")
             if metadata["plan_sha256"] != digest(runtime / "tfplan"):
                 raise ValueError("Saved plan checksum mismatch")
