@@ -8,7 +8,7 @@ import uuid
 
 from mock_az import (
     EVENTS_FILE,
-    LabError,
+    SimulatorError,
     dispatch,
     load_state,
     lookup,
@@ -25,7 +25,7 @@ def run(request):
     if kind == "group_membership":
         return run_group_membership(request)
     if kind != "assignment":
-        raise LabError(f"Unknown resource kind: {kind}")
+        raise SimulatorError(f"Unknown resource kind: {kind}")
     service_id = request["resource_object_id"]
     state = load_state()
     sp = lookup(state["service_principals"], service_id, "service principal")
@@ -47,7 +47,7 @@ def run(request):
         return {"found": True, "assignment": assignment}, True
 
     if operation not in ("read", "delete"):
-        raise LabError(f"Unknown operation: {operation}")
+        raise SimulatorError(f"Unknown operation: {operation}")
     assignment_id = request["assignment_id"]
     assignment = next((a for a in sp["assignments"] if a["id"] == assignment_id), None)
     if operation == "delete" and assignment is not None:
@@ -64,18 +64,18 @@ def run_user(request):
     if operation == "create":
         name, upn = request["name"], request["upn"]
         if not isinstance(name, str) or not name.strip():
-            raise LabError("User name must not be empty")
+            raise SimulatorError("User name must not be empty")
         if not isinstance(upn, str) or not re.fullmatch(r"[^@\s]+@[^@\s]+\.invalid", upn, re.IGNORECASE):
-            raise LabError("User UPN must use a fictional .invalid domain")
+            raise SimulatorError("User UPN must use a fictional .invalid domain")
         if any(user["upn"].lower() == upn.lower() for user in state["users"].values()):
-            raise LabError(f"User UPN already exists: {upn}")
+            raise SimulatorError(f"User UPN already exists: {upn}")
         user_id = str(uuid.uuid4())
         user = {"name": name, "upn": upn}
         state["users"][user_id] = user
         save_state(state)
         return {"found": True, "user": {"id": user_id, **user}}, True
     if operation not in ("read", "delete"):
-        raise LabError(f"Unknown user operation: {operation}")
+        raise SimulatorError(f"Unknown user operation: {operation}")
     user_id = request["user_id"]
     user = state["users"].get(user_id)
     if operation == "delete" and user is not None:
@@ -87,7 +87,7 @@ def run_user(request):
                    for sp in state["service_principals"].values())
         )
         if referenced:
-            raise LabError(f"User is still referenced by an IAM relationship: {user_id}")
+            raise SimulatorError(f"User is still referenced by an IAM relationship: {user_id}")
         del state["users"][user_id]
         save_state(state)
         return {"found": True}, True
@@ -98,12 +98,12 @@ def run_group_membership(request):
     state = load_state()
     operation = request["operation"]
     if operation not in ("create", "read", "delete"):
-        raise LabError(f"Unknown group membership operation: {operation}")
+        raise SimulatorError(f"Unknown group membership operation: {operation}")
     group_id, user_id = request["group_id"], request["user_id"]
     group = state["groups"].get(group_id)
     if group is None:
         if operation == "create":
-            raise LabError(f"Unknown group: {group_id}")
+            raise SimulatorError(f"Unknown group: {group_id}")
         return {"found": False}, False
     present = user_id in group["members"]
     if operation == "create":
@@ -123,7 +123,7 @@ def main():
     with state_lock():
         try:
             response, changed = run(request)
-        except (LabError, ValueError, KeyError, TypeError) as error:
+        except (SimulatorError, ValueError, KeyError, TypeError) as error:
             with EVENTS_FILE.open("a", encoding="utf-8") as file:
                 file.write(json.dumps({"operation": "provider", "request": request,
                                        "status": "error", "error": str(error)}) + "\n")
@@ -137,6 +137,6 @@ def main():
 if __name__ == "__main__":
     try:
         main()
-    except (LabError, OSError, ValueError, KeyError, TypeError) as error:
+    except (SimulatorError, OSError, ValueError, KeyError, TypeError) as error:
         print(f"PROVIDER API ERROR: {error}", file=sys.stderr)
         sys.exit(1)

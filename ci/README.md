@@ -1,82 +1,79 @@
-# Synthetic IAM GitHub Actions PoC
+# Synthetic IAM GitHub Actions
 
-This workflow manages only the fictional local IAM simulator. It runs on
-GitHub-hosted Linux runners; it does not deploy Kubernetes or connect to Azure.
-Never use it with real identities, credentials, or real Terraform state.
+The plan workflow runs on pull requests, pushes to `main`, and manual
+dispatch. It checks the Terraform configuration and creates a synthetic dev
+plan; it never applies. A separate manual workflow applies an exact saved
+plan to the simulator only after someone reviews it and dispatches the apply
+workflow with the successful `main` run ID and the confirmation `APPLY`.
 
-## Flow
+The manual workflow must be merged to the default branch before it can be
+dispatched from GitHub Actions. Its manual dispatch is the approval action;
+no GitHub Environment protection rule is required.
 
-1. A pull request targeting `main` runs plans for dev and prod using the
-   latest snapshot available when the job starts. Find the plans in the
-   **Synthetic IAM Terraform / plan** job log. It also runs snapshot and local
-   Terraform integration tests. On the first installation,
-   before the workflow is on `main` and before the state branch exists, the
-   plan uses a temporary fictional seed and reports a warning.
-2. Merge the PR. The apply job verifies that the merge commit is the current
-   `main` tip and that it came from a merged PR targeting `main`. Direct
-   pushes and stale reruns are rejected. This is a PoC check, not a substitute
-   for branch protection or an enterprise approval policy.
-3. The apply job restores the latest snapshot, creates fresh plans, and applies
-   them sequentially. PR plans are informational: state or configuration may
-   have changed, and the post-merge plans are not the reviewed plan files.
-4. It publishes simulator state and separate dev/prod Terraform state together
-   in the `iam-poc-state` branch. A manifest records which state files exist
-   and their checksums. The branch is a Git snapshot, not a Terraform backend.
+## What runs
 
-An apply is triggered for every push to `main`, even documentation changes.
-This ensures a later push cannot leave a skipped, stale apply as the last run.
-Only one initialization or apply runs at a time; PR plans use a read-only
-snapshot and can run concurrently. GitHub may replace pending runs in a
-concurrency group; the latest main commit must come from a merged PR.
+1. Checks run `terraform fmt`, validation, TFLint, AzureAD mock-provider tests,
+   and unit tests for the HTTP backend. AzureAD tests run with the backend
+   disabled and do not call Azure.
+2. The plan workflow builds the local-only provider, starts a fresh simulator
+   and loopback HTTP backend, and creates a dev plan from empty Terraform
+   state. The readable plan appears in the run summary and in a seven-day
+   artifact.
+3. After the changes are on `main`, inspect a successful plan run and note
+   its run ID. In Actions, dispatch **Synthetic IAM Apply** with that run ID
+   and enter `APPLY`. The workflow accepts only a successful plan run from
+   `main`, downloads the artifact from that run attempt, checks the saved
+   plan commit and checksum, then applies the plan without re-planning.
+4. The HTTP backend accepts state writes only during manual apply. The
+   temporary simulator, Terraform state, and runtime are discarded when the
+   job finishes. Plan artifacts expire after seven days; rerun the plan if
+   its artifact has expired.
 
-## One-time setup
+The AzureAD mock tests and local-provider simulator validate separate
+configurations. Neither establishes real Azure provider behavior, import,
+cloud permissions, drift handling, or production state safety.
 
-1. Enable GitHub Actions in the private repository. Ensure organization
-   policies permit GitHub-hosted runners and the actions used by the workflow.
-   The workflow requires `contents: write` for initialization and apply and
-   `pull-requests: read` for merged-PR verification. Repository/organization
-   policy and branch rules must allow the Actions token to create and push to
-   `iam-poc-state`; do not allow people or other workflows to write it.
-2. Merge this workflow into `main`. The first automatic apply will fail until
-   initialization is complete because the state branch does not exist.
-3. In **Actions > Synthetic IAM Terraform > Run workflow**, select `main`.
-   This initializes a **fresh** simulator from the fictional seed and creates
-   `iam-poc-state`. It does not import or modify your local simulator or local
-   Terraform state. Re-running initialization refuses to overwrite the branch.
-   After the workflow is on `main`, PR plans also fail if the state branch is
-   missing; they never silently replace persistent state with a new seed.
-4. Open an IAM-change PR, inspect both plan logs, and merge it. Confirm the
-   apply job succeeds and the snapshot branch changes.
+## Safety
 
-The dev example in `terraform/environments/dev/users.tf` creates the
-fictional Jordan user and adds that user to `lab-dev-app-users`. If this
-example is merged together with the workflow, include another PR
-after initialization to trigger its first apply.
+- Use only fictional `.invalid` identities and synthetic IDs.
+- The workflows require no cloud credentials or repository secrets.
+- The apply workflow uses the built-in token only to read a successful plan
+  run's artifact. The manual dispatcher is the explicit approval action.
+- The HTTP state service is unauthenticated and unencrypted; it binds to
+  loopback and is suitable only for this isolated synthetic runner.
+- The artifact includes a binary plan and simulator runtime. Plans may
+  contain sensitive values even when output is redacted. Keep this workflow
+  synthetic-only.
+- This workflow never applies to live cloud resources. Before adding live
+  cloud work, separately review provider choice, access controls, backend
+  security, locking, recovery, and deployment approvals.
 
-GitHub Free private repositories have restrictions on branch protection and
-deployment approvals. Check what your account and organization allow; the
-workflow's merged-PR check does not enforce required reviewers, prevent other
-direct pushes, or guarantee that the PR plan was reviewed. A separate
-environment approval is not configured.
+## Run locally
 
-## Failures and recovery
+Requires Python 3, Terraform 1.17.2, Go (see `providers/local-iam/go.mod`),
+and TFLint 0.55.1. Initialization may download public providers and Go
+dependencies; no Azure access is required.
 
-- On a failed apply, the workflow attempts to publish the resulting snapshot
-  so partial changes are not silently discarded. The job still fails.
-- A failed apply or publish also attempts to upload the fictional simulator
-  and Terraform state as a seven-day recovery artifact. Cancellation, runner
-  loss, or artifact-upload failure can prevent recovery.
-- Stop and inspect the failed run, snapshot branch, and artifact before
-  rerunning. If publication failed, the branch still contains the previous
-  snapshot; do not blindly rerun or overwrite it with an artifact. Recover
-  both Terraform and simulator files together, regenerate the manifest using
-  `iam_snapshot.py save`, review the result, and publish it deliberately.
-- Never force-push the state branch or modify it concurrently with a job.
-  The local file locks do not lock Git or other machines. The workflow's
-  concurrency group only coordinates jobs in this repository that use it.
-- If an outdated push is rejected, the latest PR merge must run
-  successfully. A later unapproved or direct push does not authorize an apply.
+```bash
+terraform fmt -check -recursive terraform
+terraform -chdir=terraform/modules/azuread-iam init -backend=false -input=false -lockfile=readonly
+terraform -chdir=terraform/modules/azuread-iam validate
+tflint --chdir=terraform/modules/azuread-iam
+terraform -chdir=terraform/modules/azuread-iam test
+terraform -chdir=terraform/environments/azuread-dev init -backend=false -input=false -lockfile=readonly
+terraform -chdir=terraform/environments/azuread-dev validate
+tflint --chdir=terraform/environments/azuread-dev
+terraform -chdir=terraform/environments/azuread-dev test
+python3 -m unittest ci.test_plan_synthetic -v
+python3 ci/plan_synthetic.py plan \
+  --runtime /tmp/synthetic-iam-runtime \
+  --bundle /tmp/synthetic-plan/plan.tar.gz
+# Inspect /tmp/synthetic-plan/plan.tar.txt, then locally apply the exact plan:
+python3 ci/plan_synthetic.py apply \
+  --runtime /tmp/synthetic-iam-runtime \
+  --bundle /tmp/synthetic-plan/plan.tar.gz
+```
 
-This design is for synthetic learning only. Real IAM requires a real provider,
-secure short-lived credentials, a remote state backend with locking and access
-controls, verified approval policies, safe adoption/import, and recovery.
+Choose unused paths. The helper removes its runtime after each command and
+leaves the plan bundle and readable rendering for review. Local apply has no
+GitHub dispatch confirmation and affects only the temporary simulator.

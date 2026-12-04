@@ -1,12 +1,10 @@
-# Modules placeholder
+# Terraform modules
 
-Create provider-specific modules only after selecting the first cloud.
+The local-provider modules (`users`, `group-memberships`, and
+`app-role-memberships`) support the synthetic dev migration. The
+`azuread-iam` module is a provider-specific draft covered by mock-provider
+tests only.
 
-Possible future boundaries, subject to review:
-
-- `aws-iam-baseline/`
-- `azure-identity-baseline/`
-- `eks-workload-identity/`
-- `aks-workload-identity/`
-
-Module names and interfaces are not yet decisions.
+AWS-versus-Azure implementation order and any production module interfaces
+remain open. Keep each cloud's IAM semantics provider-specific until that
+choice is reviewed.

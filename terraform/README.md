@@ -1,27 +1,33 @@
 # Terraform workspace
 
-Real-cloud provider configuration is gated by unresolved decisions. The
-[local IAM exercise](LOCAL-IAM.md) uses separate dev/prod roots and a local
-provider against the fictional persistent simulator.
+This workspace contains two isolated Terraform roots:
 
-## Intended layout
+- `environments/dev` uses the local-only provider and fictional simulator for
+  the IAM migration.
+- `environments/azuread-dev` is a draft AzureAD root using
+  `modules/azuread-iam`; it is checked with mock providers only and has no
+  live backend.
+
+The GitHub Actions plan and separately dispatched apply workflow target only
+the local-provider dev root and its fictional simulator. The apply workflow
+uses the saved artifact from a successful `main` plan run; it does not
+re-plan. The AzureAD module tests do not call Azure, and the draft root's
+backend is not configured. Do not initialize a live backend, import real
+resources, or apply to a cloud.
 
 ```text
 terraform/
-├── modules/                  # Reusable intent-focused modules
-└── environments/
-    ├── dev/                  # Local IAM dev root
-    ├── prod/                 # Local IAM prod root
-    ├── environment-a/        # Rename after D-003
-    └── environment-b/        # Rename after D-003
+├── environments/
+│   ├── dev/                  # Local synthetic IAM migration
+│   └── azuread-dev/          # Draft root; mock tests only
+└── modules/
+    ├── app-role-memberships/ # Local provider
+    ├── group-memberships/    # Local provider
+    ├── users/                # Local provider
+    └── azuread-iam/          # AzureAD draft module
 ```
 
-## Rules for future implementation
-
-- Pin Terraform and provider versions for each exercise.
-- Never commit credentials, plan files containing secrets, or local state.
-- Start by modeling the synthetic inventory.
-- Separate AWS and Azure provider semantics; do not force a false universal module.
-- Document import/adoption commands before managing pre-existing resources.
-- Require review of destructive plans.
-- Keep Kubernetes application manifests out of Terraform unless a bootstrap exception is explicitly decided.
+Keep provider semantics explicit; do not combine AWS and Azure behind a
+pretend universal module. Preserve unmanaged simulator assignments and review
+updates to owners carefully: `prevent_destroy` does not prevent owner removal
+or other in-place updates.

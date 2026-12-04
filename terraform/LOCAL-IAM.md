@@ -1,11 +1,13 @@
-# Persistent local IAM Terraform exercise
+# Local dev IAM migration
 
-This exercise manages fictional dev portal assignments, a user, and the user's
-membership in a dev group using a local Terraform provider and the Python
-simulator. The prod root is present but has no configured assignments yet.
-Both roots use the same simulator and separate Terraform state files. The
-simulator starts from the existing fictional seed; pre-existing assignments
-and memberships are not adopted or removed automatically.
+The dev root manages fictional portal assignments, users, and group
+memberships using Terraform modules, a local provider, and the Python
+simulator. It uses `for_each` for users and group memberships. The simulator
+starts from a fictional seed; existing assignments and memberships are not
+adopted or removed automatically.
+
+Only the dev root is part of this migration. `environments/azuread-dev` is a
+draft checked with mock providers only.
 
 ## Setup
 
@@ -25,14 +27,14 @@ The development override does not use a provider lock file. With this override,
 use `terraform get` for local modules; do not run `terraform init` for these
 roots, since it tries to find the unpublished provider in a registry.
 
-Initialize the fictional simulator once:
+Initialize the simulator once:
 
 ```bash
-python3 legacy/admin/simulator/lab.py init
+python3 legacy/admin/simulator/simulator.py init
 ```
 
 `init` refuses to overwrite an existing simulator state. If it is already
-initialized, inspect it with `python3 legacy/admin/simulator/lab.py show`;
+initialized, inspect it with `python3 legacy/admin/simulator/simulator.py show`;
 do not reset it unless you intend to discard its existing state and events.
 The Bash scripts and Terraform provider operate on this same simulator.
 
@@ -42,18 +44,19 @@ The Bash scripts and Terraform provider operate on this same simulator.
 terraform -chdir=terraform/environments/dev get
 terraform -chdir=terraform/environments/dev plan
 terraform -chdir=terraform/environments/dev apply
-terraform -chdir=terraform/environments/prod get
-terraform -chdir=terraform/environments/prod plan
-python3 legacy/admin/simulator/lab.py events --changes
+python3 legacy/admin/simulator/simulator.py events --changes
 ```
 
-Review the plan before applying. With the untouched seed, dev creates the
-fictional Jordan user and membership in `lab-dev-app-users`, in addition to
-the configured app-role assignments; prod has no desired assignments. Neither
-root removes the seed's unmanaged assignments. The local Terraform state
-files and simulator state are ignored by Git. Do not run the Bash membership
-scripts and Terraform as simultaneous owners of the same groups or
-assignments; the scripts can remove relationships Terraform manages.
+Review the plan before applying. With the untouched seed, dev creates four
+fictional users, six group memberships, and four app-role assignments.
+The dev root composes user, group-membership, and app-role-membership modules.
+Moved blocks preserve the existing user and group-membership state addresses
+when transitioning to the modules and keyed `for_each` resources.
+The dev reader and developer groups retain their seeded unmanaged members.
+The dev root does not remove other seeded assignments. Local Terraform state
+and simulator state are ignored by Git. Do not run the Bash membership scripts
+and Terraform as simultaneous owners of the same groups or assignments; the
+scripts can remove relationships Terraform manages.
 
 ## Import
 
@@ -63,15 +66,15 @@ of `<service-principal-object-id>/<assignment-id>`:
 
 ```bash
 terraform -chdir=terraform/environments/dev import \
-  'localiam_app_role_assignment.example' \
+  'module.app_role_memberships.localiam_app_role_assignment.membership["portal_reader_viewers"]' \
   '<service-principal-object-id>/<assignment-id>'
 ```
 
 The example address must match the configuration you added; module instances
 have different addresses. Inspect the simulator state to find fictional IDs.
 Import changes Terraform state, not simulator assignments. Run and review a plan
-afterwards. Dev and prod provider configurations allow only their respective
-portal service-principal IDs, including on import.
+afterwards. The dev provider allows only the dev portal service-principal ID,
+including on import.
 
 ## Tests and limitations
 
@@ -81,22 +84,22 @@ LOCAL_IAM_PROVIDER_BIN_DIR="$PWD/.local-provider" \
 ```
 
 The Terraform integration tests create temporary, isolated simulator and
-Terraform state; they do not reset your lab. Without the environment variable,
-the provider integration tests are skipped. The simulator uses a shared file
-lock for provider and Bash commands; it is intended for local WSL/Linux use.
+Terraform state; they do not reset the shared simulator. Without the
+environment variable, the provider integration tests are skipped. The
+simulator uses a shared file lock for provider and Bash commands; it is
+intended for local WSL/Linux use.
 Terraform state locks are independent of simulator locking, and separate
 Terraform states must never manage the same assignment.
 
-The dev and prod allowlists are accidental-misconfiguration safeguards, not
-security boundaries. Their configurations can be changed, and there is no
-cross-root ownership registry. Review changes so the allowlists remain
-disjoint. Group memberships require an explicitly allowed group ID; prod
-allows no groups by default. Users are shared across environments and UPNs
-must use a fictional `.invalid` domain. User attributes and membership
-attributes require replacement, and deletion of a user still referenced by an
-IAM relationship fails. Import is not implemented for these two resources.
-The provider is a lab implementation, not an Azure provider or a
-production IAM migration. The separate [GitHub Actions exercise](../ci/README.md)
-starts from a fresh simulator and stores fictional state in a Git branch; it
-does not reuse these local files. A production backend, the remaining
-memberships, and live-provider behavior are future work.
+The allowlist is an accidental-misconfiguration safeguard, not a security
+boundary. Its configuration can be changed. Group memberships require an
+explicitly allowed group ID. UPNs must use a fictional `.invalid` domain.
+User attributes and membership attributes require replacement, and deletion
+of a user still referenced by an IAM relationship fails. Import is not
+implemented for these two resources.
+
+The provider is a local simulator implementation, not an Azure provider or
+production IAM migration. The [GitHub Actions workflow](../ci/README.md)
+starts from a fresh simulator and uses an ephemeral state backend; it does not
+reuse these local files. A production backend, remaining memberships, and
+live-provider behavior are outside this POC.

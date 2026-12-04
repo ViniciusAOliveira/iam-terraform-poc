@@ -1,9 +1,28 @@
-resource "localiam_user" "jordan" {
-  name = "Jordan"
-  upn  = "jordan@example.invalid"
+locals {
+  users = {
+    jordan = {
+      name = "Jordan"
+      upn  = "jordan@example.invalid"
+    }
+
+    kai = {
+      name = "Kai"
+      upn  = "kai@example.invalid"
+    }
+
+    logan = {
+      name = "Logan"
+      upn  = "logan@example.invalid"
+    }
+
+    morgan = {
+      name = "Morgan"
+      upn  = "morgan@example.invalid"
+    }
+  }
 }
 
-resource "localiam_group_membership" "jordan_dev_app_users" {
-  group_object_id = "20000000-0000-4000-8000-000000000004"
-  user_object_id  = localiam_user.jordan.id
+module "users" {
+  source = "../../modules/users"
+  users  = local.users
 }
