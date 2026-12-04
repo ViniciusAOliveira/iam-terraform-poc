@@ -1,4 +1,4 @@
-# IAM Terraform Migration POC
+# IAM Terraform POC
 
 A synthetic, review-focused proof of concept for migrating IAM automation to
 Terraform and validating changes with GitHub Actions.
@@ -26,8 +26,8 @@ Terraform and validating changes with GitHub Actions.
 │   ├── environments/dev/         # Local IAM exercise
 │   ├── environments/azuread-dev/ # AzureAD draft root; mock checks only
 │   └── modules/                  # Local and provider-specific IAM modules
-├── ci/                           # Plan-only workflow helper and tests
-├── .github/workflows/            # GitHub Actions validation and plan
+├── ci/                           # Synthetic plan/apply helper and tests
+├── .github/workflows/            # Validation, plan, and approval-gated apply
 ├── scripts/check.sh              # Local non-cloud checks
 └── Makefile
 ```
@@ -40,19 +40,25 @@ Terraform and validating changes with GitHub Actions.
    workflow and simulator boundaries.
 3. Read the [local Terraform exercise](terraform/LOCAL-IAM.md) for the dev
    migration, state moves, and safe local testing.
-4. Read the [GitHub Actions guide](ci/README.md) for validation and plan
-   behavior.
+4. Read the [GitHub Actions guide](ci/README.md) for validation, plan, and
+   approval-gated apply behavior.
 5. Run `make check` for local checks. The workflow performs Terraform
    formatting, validation, linting, mock tests, simulator tests, and a
-   synthetic dev plan.
+   synthetic dev plan. After a successful plan, the apply job waits for
+   approval before applying that exact plan to the simulator.
 
 ## Safety boundaries
 
 The simulator and local provider use fictional data and do not call Azure or
-Microsoft Graph. The AzureAD configuration is a draft checked with mocked providers; it is not
-applied. The GitHub Actions workflow applies only the saved plan to a temporary
-fictional simulator after approval through the `synthetic-iam-apply`
-environment. Configure required reviewers for that environment. The
-simulator, Terraform state, and plan artifact are synthetic and temporary. Do
-not add real identities, credentials, remote state, or live-cloud apply steps
-without separate review and approval.
+Microsoft Graph. The AzureAD configuration is a draft checked with mocked
+providers; it is not applied. The GitHub Actions workflow applies only the
+saved plan to a temporary fictional simulator after approval through the
+`synthetic-iam-apply` environment.
+
+Before running the workflow, configure **Settings > Environments >
+synthetic-iam-apply** with required reviewers. Enable **Prevent self-review**
+if the plan author must not approve their own apply. Without required
+reviewers, GitHub will not pause the apply job. The simulator, Terraform
+state, and plan artifact are synthetic and temporary. Do not add real
+identities, credentials, remote state, or live-cloud apply steps without
+separate review and approval.
