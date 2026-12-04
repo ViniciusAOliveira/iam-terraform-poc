@@ -12,8 +12,9 @@ validating the migration through GitHub Actions.
   data for the simulator plan. The sample application names are labels only;
   their mappings do not describe real entitlements.
 - CI formats, validates, lints, runs mock and unit tests, and creates a plan.
-  A manual run on `main` takes one synthetic ticket number and pauses for
-  environment approval before applying the saved plan to a temporary simulator.
+  A `main` run pauses in the apply job until the repository owner approves
+  the saved plan using the change ticket from the commit message. Apply
+  affects only a temporary simulator.
 - Production provider selection and state management are not part of this
   POC.
 
@@ -48,7 +49,7 @@ validating the migration through GitHub Actions.
 The [input stage guide](ci/README.md#synthetic-ticket-input) describes the
 ticket contract, mappings, and local conversion.
 
-Configure required reviewers for the `synthetic-apply` GitHub Environment
-before dispatching the workflow on `main`. One ticket confirms the entire
-snapshot plan, not just that ticket. Do not add real identities, credentials,
-remote state, or live-cloud apply steps without separate review and approval.
+Commit messages must contain one JIRA-style change ticket, such as
+`JIRA-00001`. It identifies the entire snapshot plan, not one synthetic
+input ticket. Do not add real identities, credentials, remote state, or
+live-cloud apply steps without separate review and approval.
