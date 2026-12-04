@@ -7,18 +7,20 @@ that run's exact saved plan to the simulator.
 
 The commit message must contain exactly one distinct JIRA-style change
 ticket such as `JIRA-00001`; a missing or ambiguous ticket fails the input
-job. For pull requests the workflow reads the head commit message; for a
-push or manual run it reads the checked-out commit message. Merge commits
+and checks job. For pull requests the workflow reads the head commit message;
+for a push or manual run it reads the checked-out commit message. Merge commits
 must therefore include the ticket. This change ticket is separate from the
 `RITM...` IDs in the synthetic snapshot.
 
 ## What runs
 
-1. The input job converts the checked-in synthetic ticket snapshot into a
-   Terraform variables artifact. In parallel, checks run `terraform fmt`,
-   validation, TFLint, AzureAD mock-provider tests,
-   and unit tests for the HTTP backend. AzureAD tests run with the backend
-   disabled and do not call Azure.
+1. The input and checks job converts the checked-in synthetic ticket
+   snapshot into a Terraform variables artifact, then runs `terraform fmt`,
+   validation, TFLint, AzureAD mock-provider tests, and unit tests. AzureAD
+   tests run with the backend disabled and do not call Azure. Terraform
+   providers are cached by runner platform and lockfiles; Terraform still
+   verifies them against the lockfiles. The plan job uses the Go setup
+   action's dependency cache.
 2. The plan workflow builds the local-only provider, starts a fresh simulator
    and loopback HTTP backend, and creates a dev plan from empty Terraform
    state using that input artifact. The readable plan appears in the run
