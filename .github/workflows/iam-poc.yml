@@ -53,7 +53,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ${{ runner.temp }}/terraform-plugin-cache
-          key: terraform-providers-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('terraform/modules/azuread-iam/.terraform.lock.hcl', 'terraform/environments/azuread-dev/.terraform.lock.hcl') }}
+          key: terraform-providers-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('terraform/modules/azuread-iam/.terraform.lock.hcl') }}
       - uses: terraform-linters/setup-tflint@v4
         with:
           tflint_version: v0.55.1
@@ -67,14 +67,6 @@ jobs:
         run: tflint --chdir=terraform/modules/azuread-iam
       - name: Mock IAM module plans
         run: terraform -chdir=terraform/modules/azuread-iam test -no-color
-      - name: Initialize IAM dev root without a backend
-        run: terraform -chdir=terraform/environments/azuread-dev init -backend=false -input=false -lockfile=readonly
-      - name: Validate IAM dev root
-        run: terraform -chdir=terraform/environments/azuread-dev validate -no-color
-      - name: Lint IAM dev root
-        run: tflint --chdir=terraform/environments/azuread-dev
-      - name: Mock IAM dev root plan
-        run: terraform -chdir=terraform/environments/azuread-dev test -no-color
       - name: Check simulated backend
         run: python3 -m unittest ci.test_plan_synthetic ci.test_ticket_input ci.test_change_ticket ci.test_manual_approval -v
 

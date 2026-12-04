@@ -6,8 +6,8 @@ simulator. It uses `for_each` for users and group memberships. The simulator
 starts from a fictional seed; existing assignments and memberships are not
 adopted or removed automatically.
 
-Only the dev root is part of this migration. `environments/azuread-dev` is a
-draft checked with mock providers only.
+See the [Terraform guide](README.md) for the file layout and how to add users
+and groups.
 
 ## Setup
 

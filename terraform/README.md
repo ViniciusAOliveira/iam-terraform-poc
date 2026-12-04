@@ -1,25 +1,13 @@
 # Terraform workspace
 
-This workspace contains two isolated Terraform roots:
-
-- `environments/dev` uses the local-only provider and fictional simulator for
-  the IAM migration.
-- `environments/azuread-dev` is a draft AzureAD root using
-  `modules/azuread-iam`; it is checked with mock providers only and has no
-  live backend.
-
-The GitHub Actions plan and approval-gated apply job target only the
-local-provider dev root and its fictional simulator. The apply job uses the
-saved artifact from the same `main` run; it does not re-plan. The
-AzureAD module tests do not call Azure, and the draft root's
-backend is not configured. Do not initialize a live backend, import real
-resources, or apply to a cloud.
+`environments/dev` is the synthetic root: its `.tf` files are loaded
+together and call modules in `modules/`. It uses a local provider and
+simulator; the separate AzureAD module is a draft tested with mock providers.
 
 ```text
 terraform/
 ├── environments/
-│   ├── dev/                  # Local synthetic IAM migration
-│   └── azuread-dev/          # Draft root; mock tests only
+│   └── dev/                  # Local synthetic IAM migration
 └── modules/
     ├── app-role-memberships/ # Local provider
     ├── group-memberships/    # Local provider
@@ -27,7 +15,31 @@ terraform/
     └── azuread-iam/          # AzureAD draft module
 ```
 
-Keep provider semantics explicit; do not combine AWS and Azure behind a
-pretend universal module. Preserve unmanaged simulator assignments and review
-updates to owners carefully: `prevent_destroy` does not prevent owner removal
-or other in-place updates.
+## Structure and decisions
+
+- `users.tf` defines keyed users; `group_*.tf` holds membership data per
+  group; `app_role_*.tf` holds assignments per role. `memberships.tf`
+  merges those maps and calls the modules.
+- Modules use `for_each` with stable keys; `moved.tf` preserves prior state
+  addresses after the refactor. Group files organize memberships, not group
+  creation. Existing unmanaged simulator relationships remain unmanaged.
+- `tickets.tf` accepts generated input data rather than generated Terraform
+  resources. Keep provider-specific semantics separate; production provider
+  choice and state management remain open.
+
+## Add users and groups
+
+1. Add a uniquely keyed user with a fictional `.invalid` UPN to `users.tf`.
+2. Add a uniquely keyed membership to the relevant `group_*.tf` map, using
+   that user key and an existing simulator group object ID.
+3. For a new group, add it to `legacy/admin/simulator/seed.json` for fresh
+   simulators, then allow its ID in `providers.tf`, create a group membership
+   map, and merge it in `memberships.tf`. Add a role assignment in
+   `app_role_*.tf` if needed. The seed does not update existing simulator state.
+4. Keep keys stable and review the plan; renames may require `moved` blocks.
+   Ticket-driven additions use the complete snapshot and mappings described in
+   the [input guide](../ci/README.md#synthetic-ticket-input).
+
+See [LOCAL-IAM.md](LOCAL-IAM.md) for local setup, imports and limitations.
+Do not use live cloud resources or manage the same relationships with both
+Terraform and legacy scripts.
