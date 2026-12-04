@@ -12,13 +12,15 @@ no GitHub Environment protection rule is required.
 
 ## What runs
 
-1. Checks run `terraform fmt`, validation, TFLint, AzureAD mock-provider tests,
+1. The input job converts the checked-in synthetic ticket snapshot into a
+   Terraform variables artifact. In parallel, checks run `terraform fmt`,
+   validation, TFLint, AzureAD mock-provider tests,
    and unit tests for the HTTP backend. AzureAD tests run with the backend
    disabled and do not call Azure.
 2. The plan workflow builds the local-only provider, starts a fresh simulator
    and loopback HTTP backend, and creates a dev plan from empty Terraform
-   state. The readable plan appears in the run summary and in a seven-day
-   artifact.
+   state using that input artifact. The readable plan appears in the run
+   summary and in a seven-day artifact.
 3. After the changes are on `main`, inspect a successful plan run and note
    its run ID. In Actions, dispatch **Synthetic IAM Apply** with that run ID
    and enter `APPLY`. The workflow accepts only a successful plan run from
@@ -32,6 +34,48 @@ no GitHub Environment protection rule is required.
 The AzureAD mock tests and local-provider simulator validate separate
 configurations. Neither establishes real Azure provider behavior, import,
 cloud permissions, drift handling, or production state safety.
+
+## Synthetic ticket input
+
+`ci/tickets.json` is a complete fictional snapshot, not an incremental event
+batch. Each ticket has the ID and the nine fields shown in the fixture.
+`ci/ticket_input.py` validates the schema, distinct ticket IDs, fictional
+identity formats, `New` requests with `Unlimited` validity, and an exact
+application/selection mapping. Unknown or invalid input fails the job.
+
+All example mappings deliberately point to the simulator's fictional dev
+reader group, including the production-looking application label. They are
+not approved real-world mappings or evidence of access approval. The
+converter creates fictional `.invalid` users and group memberships, with
+stable relationship keys; multiple tickets requesting the same relationship
+produce one membership. The original tickets remain the source of ticket
+references. Generated variable files are not committed.
+
+Run locally with dedicated, unused paths outside the checkout:
+
+```bash
+python3 ci/ticket_input.py --tickets ci/tickets.json --output /tmp/tickets.tfvars.json
+python3 ci/plan_synthetic.py plan \
+  --runtime /tmp/synthetic-iam-runtime \
+  --bundle /tmp/synthetic-plan/plan.tar.gz \
+  --ticket-vars /tmp/tickets.tfvars.json
+```
+
+Omitting `--ticket-vars` preserves the original simulator plan. Apply the
+saved plan as described below; do not pass ticket variables to apply.
+The workflow retains its input artifact for seven days, independently of
+the plan artifact.
+If using a persistent local simulator state, continue supplying the complete
+ticket snapshot on every plan: omitting it would plan removal of previously
+managed ticket relationships and users.
+
+This implementation has no external ticket integration, identity lookup,
+approval verification, expiry, revocation, or persistent access inventory.
+Do not use it with real tickets or a live provider. Before a real integration,
+design approved mappings and identity resolution, access lifecycle including
+overlapping requests, audit, retention, state ownership and protected
+deployment gates. Never treat a missing ticket in an incremental batch as a
+revocation.
 
 ## Safety
 

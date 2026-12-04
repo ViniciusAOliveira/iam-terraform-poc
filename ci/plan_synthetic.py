@@ -154,7 +154,10 @@ def main():
     parser.add_argument("--runtime", required=True, type=Path)
     parser.add_argument("--bundle", required=True, type=Path)
     parser.add_argument("--expected-commit")
+    parser.add_argument("--ticket-vars", type=Path)
     args = parser.parse_args()
+    if args.operation == "apply" and args.ticket_vars:
+        parser.error("--ticket-vars is only supported when creating a plan")
     runtime = args.runtime.resolve()
     bundle = args.bundle.resolve()
     if runtime.exists():
@@ -194,11 +197,14 @@ def main():
         thread.start()
         if args.operation == "plan":
             root = prepare(runtime, env)
-            run([
+            command = [
                 "terraform", f"-chdir={root}", "plan", "-input=false", "-no-color",
                 f"-out={runtime / 'tfplan'}",
                 f"-var=simulator_path={ROOT / 'legacy' / 'admin' / 'simulator' / 'provider_api.py'}",
-            ], env=env)
+            ]
+            if args.ticket_vars:
+                command.append(f"-var-file={args.ticket_vars.resolve()}")
+            run(command, env=env)
             shown = subprocess.run(
                 ["terraform", f"-chdir={root}", "show", "-no-color", str(runtime / "tfplan")],
                 cwd=ROOT, env=env, check=True, text=True, capture_output=True,

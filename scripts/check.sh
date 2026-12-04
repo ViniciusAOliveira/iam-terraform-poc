@@ -38,6 +38,6 @@ done
 
 echo "OK: required files"
 
-python3 -m unittest ci.test_plan_synthetic -v
+python3 -m unittest ci.test_plan_synthetic ci.test_ticket_input -v
 
 echo "All IAM migration checks passed."

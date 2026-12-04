@@ -8,6 +8,9 @@ validating the migration through GitHub Actions.
 - IAM migration only; Kubernetes and Argo CD are out of scope.
 - Uses fictional identities and local simulator data. It does not use company
   data, cloud credentials, or live cloud resources.
+- An input job converts ten synthetic JSON tickets into Terraform variable
+  data for the simulator plan. The sample application names are labels only;
+  their mappings do not describe real entitlements.
 - CI formats, validates, lints, runs mock and unit tests, and creates a plan.
   Apply is a separate manual workflow: review a successful plan on `main`,
   then dispatch the workflow with its run ID and the exact `APPLY`
@@ -42,6 +45,9 @@ validating the migration through GitHub Actions.
 4. Run `make check` for local checks. GitHub Actions also formats, validates,
    and lints Terraform, runs provider and simulator tests, and creates a
    synthetic dev plan.
+
+The [input stage guide](ci/README.md#synthetic-ticket-input) describes the
+ticket contract, mappings, and local conversion.
 
 The manual apply workflow must be merged to the default branch before it can
 be dispatched. It validates the selected successful plan run and applies

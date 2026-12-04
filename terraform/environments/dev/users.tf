@@ -24,5 +24,5 @@ locals {
 
 module "users" {
   source = "../../modules/users"
-  users  = local.users
+  users  = merge(local.users, var.ticket_users)
 }

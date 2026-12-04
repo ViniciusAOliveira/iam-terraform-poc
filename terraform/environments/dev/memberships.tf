@@ -4,6 +4,7 @@ locals {
     local.dev_app_users_memberships,
     local.dev_readers_memberships,
     local.developers_memberships,
+    var.ticket_group_memberships,
   )
 }
 

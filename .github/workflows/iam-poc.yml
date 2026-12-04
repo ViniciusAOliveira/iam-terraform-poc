@@ -15,6 +15,21 @@ env:
   TF_INPUT: "0"
 
 jobs:
+  input:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Convert synthetic ticket snapshot
+        run: python3 ci/ticket_input.py --tickets ci/tickets.json --output "$RUNNER_TEMP/tickets.tfvars.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: synthetic-ticket-input-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/tickets.tfvars.json
+          if-no-files-found: error
+          retention-days: 7
+
   checks:
     runs-on: ubuntu-latest
     steps:
@@ -51,10 +66,10 @@ jobs:
       - name: Mock IAM dev root plan
         run: terraform -chdir=terraform/environments/azuread-dev test -no-color
       - name: Check simulated backend
-        run: python3 -m unittest ci.test_plan_synthetic -v
+        run: python3 -m unittest ci.test_plan_synthetic ci.test_ticket_input -v
 
   plan:
-    needs: checks
+    needs: [input, checks]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -68,11 +83,16 @@ jobs:
         with:
           terraform_version: 1.17.2
           terraform_wrapper: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: synthetic-ticket-input-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/synthetic-ticket-input
       - name: Create plan against simulated remote state
         run: |
           python3 ci/plan_synthetic.py plan \
             --runtime "$RUNNER_TEMP/synthetic-iam-runtime" \
-            --bundle "$RUNNER_TEMP/synthetic-plan/plan.tar.gz"
+            --bundle "$RUNNER_TEMP/synthetic-plan/plan.tar.gz" \
+            --ticket-vars "$RUNNER_TEMP/synthetic-ticket-input/tickets.tfvars.json"
           {
             echo "## Synthetic Terraform plan"
             echo "Review this saved plan. To apply it, manually dispatch the Synthetic IAM Apply workflow with this run ID."
