@@ -10,7 +10,7 @@ This workspace contains two isolated Terraform roots:
 
 The GitHub Actions plan and approval-gated apply job target only the
 local-provider dev root and its fictional simulator. The apply job uses the
-saved artifact from the same manual `main` run; it does not re-plan. The
+saved artifact from the same `main` run; it does not re-plan. The
 AzureAD module tests do not call Azure, and the draft root's
 backend is not configured. Do not initialize a live backend, import real
 resources, or apply to a cloud.

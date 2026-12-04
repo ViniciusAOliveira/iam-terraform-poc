@@ -6,14 +6,8 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
-    inputs:
-      ticket_number:
-        description: One ticket number from the synthetic snapshot
-        required: true
-        type: string
 
 permissions:
-  actions: read
   contents: read
 
 env:
@@ -23,20 +17,21 @@ env:
 jobs:
   input:
     runs-on: ubuntu-latest
+    outputs:
+      ticket: ${{ steps.ticket.outputs.ticket }}
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Convert synthetic ticket snapshot
+          fetch-depth: 0
+      - name: Identify change ticket
+        id: ticket
         env:
-          TICKET_NUMBER: ${{ inputs.ticket_number }}
-          EVENT_NAME: ${{ github.event_name }}
+          COMMIT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
-          args=(--tickets ci/tickets.json --output "$RUNNER_TEMP/tickets.tfvars.json")
-          if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
-            args+=(--confirmation-ticket "$TICKET_NUMBER")
-          fi
-          python3 ci/ticket_input.py "${args[@]}"
+          git log -1 --format=%B "$COMMIT_SHA" | python3 ci/change_ticket.py >> "$GITHUB_OUTPUT"
+      - name: Convert synthetic ticket snapshot
+        run: python3 ci/ticket_input.py --tickets ci/tickets.json --output "$RUNNER_TEMP/tickets.tfvars.json"
       - uses: actions/upload-artifact@v4
         with:
           name: synthetic-ticket-input-${{ github.run_id }}
@@ -81,9 +76,10 @@ jobs:
       - name: Mock IAM dev root plan
         run: terraform -chdir=terraform/environments/azuread-dev test -no-color
       - name: Check simulated backend
-        run: python3 -m unittest ci.test_plan_synthetic ci.test_ticket_input -v
+        run: python3 -m unittest ci.test_plan_synthetic ci.test_ticket_input ci.test_change_ticket ci.test_manual_approval -v
 
   plan:
+    name: Plan ${{ needs.input.outputs.ticket }}
     needs: [input, checks]
     runs-on: ubuntu-latest
     steps:
@@ -104,8 +100,7 @@ jobs:
           path: ${{ runner.temp }}/synthetic-ticket-input
       - name: Create plan against simulated remote state
         env:
-          TICKET_NUMBER: ${{ inputs.ticket_number }}
-          EVENT_NAME: ${{ github.event_name }}
+          TICKET_NUMBER: ${{ needs.input.outputs.ticket }}
         run: |
           python3 ci/plan_synthetic.py plan \
             --runtime "$RUNNER_TEMP/synthetic-iam-runtime" \
@@ -113,55 +108,33 @@ jobs:
             --ticket-vars "$RUNNER_TEMP/synthetic-ticket-input/tickets.tfvars.json"
           {
             echo "## Synthetic Terraform plan"
-            echo "Review this saved plan. A manual run on main requires environment approval before applying it."
-            if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
-              echo "Confirmation ticket: $TICKET_NUMBER"
-            fi
+            echo "Change ticket: $TICKET_NUMBER"
+            echo "Review this saved plan. On main, the apply job waits for manual approval."
             echo '```'
             cat "$RUNNER_TEMP/synthetic-plan/plan.tar.txt"
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:
-          name: synthetic-plan-${{ github.run_id }}
+          name: synthetic-plan-${{ needs.input.outputs.ticket }}-${{ github.run_id }}
           path: ${{ runner.temp }}/synthetic-plan/
           if-no-files-found: error
           retention-days: 7
           overwrite: true
 
-  approval-check:
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
-    needs: plan
-    runs-on: ubuntu-latest
-    steps:
-      - name: Check apply environment protection
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_API_URL: ${{ github.api_url }}
-          GH_REPOSITORY: ${{ github.repository }}
-        run: |
-          if ! environment="$(curl --fail-with-body --silent --show-error \
-            -H "Authorization: Bearer $GH_TOKEN" \
-            -H "Accept: application/vnd.github+json" \
-            "$GH_API_URL/repos/$GH_REPOSITORY/environments/synthetic-apply")"; then
-            echo "Unable to read the synthetic-apply environment; configure it with required reviewers." >&2
-            exit 1
-          fi
-          if ! jq -e '[.protection_rules[]? | select(.type == "required_reviewers" and (.reviewers | length > 0))] | length > 0' <<< "$environment" > /dev/null; then
-            echo "Configure required reviewers for the synthetic-apply environment before applying." >&2
-            exit 1
-          fi
-
   apply:
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
-    needs: [plan, approval-check]
-    environment: synthetic-apply
+    name: Apply ${{ needs.input.outputs.ticket }}
+    if: (github.event_name == 'workflow_dispatch' || github.event_name == 'push') && github.ref == 'refs/heads/main'
+    needs: [input, plan]
+    permissions:
+      contents: read
+      issues: write
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 75
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: synthetic-plan-${{ github.run_id }}
+          name: synthetic-plan-${{ needs.input.outputs.ticket }}-${{ github.run_id }}
           path: ${{ runner.temp }}/synthetic-plan
       - uses: actions/checkout@v4
         with:
@@ -171,6 +144,21 @@ jobs:
         with:
           terraform_version: 1.17.2
           terraform_wrapper: false
+      - name: Show saved plan for review
+        env:
+          TICKET_NUMBER: ${{ needs.input.outputs.ticket }}
+        run: |
+          {
+            echo "## Apply $TICKET_NUMBER: saved Terraform plan"
+            echo '```'
+            cat "$RUNNER_TEMP/synthetic-plan/plan.tar.txt"
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Wait for manual ticket approval
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TICKET_NUMBER: ${{ needs.input.outputs.ticket }}
+        run: python3 ci/manual_approval.py
       - name: Apply the reviewed saved plan to the synthetic simulator
         env:
           EXPECTED_COMMIT: ${{ github.sha }}

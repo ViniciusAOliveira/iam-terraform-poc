@@ -1,17 +1,16 @@
 # Synthetic IAM GitHub Actions
 
 The workflow runs on pull requests, pushes to `main`, and manual dispatch.
-Pull requests and pushes only create a synthetic dev plan. A manual run on
-`main` takes one ticket number and, after environment approval, applies that
-run's exact saved plan to the simulator.
+Pull requests and manual runs on other branches only create a synthetic dev
+plan. A `main` run waits for manual approval in the apply job before applying
+that run's exact saved plan to the simulator.
 
-Before using apply, configure the GitHub Environment `synthetic-apply` with
-at least one required reviewer under Settings > Environments. The workflow
-checks for this rule and fails closed if it is missing. Required reviewers
-for private repositories require GitHub Enterprise; check GitHub's current
-environment protection availability for your plan. The
-workflow must be merged to the default branch before the new dispatch input
-is available in the Actions UI.
+The commit message must contain exactly one distinct JIRA-style change
+ticket such as `JIRA-00001`; a missing or ambiguous ticket fails the input
+job. For pull requests the workflow reads the head commit message; for a
+push or manual run it reads the checked-out commit message. Merge commits
+must therefore include the ticket. This change ticket is separate from the
+`RITM...` IDs in the synthetic snapshot.
 
 ## What runs
 
@@ -24,13 +23,13 @@ is available in the Actions UI.
    and loopback HTTP backend, and creates a dev plan from empty Terraform
    state using that input artifact. The readable plan appears in the run
    summary and in a seven-day artifact.
-3. After the changes are on `main`, dispatch **Synthetic IAM Terraform** on
-   `main` and enter one exact ticket number from `ci/tickets.json`. The input
-   job rejects missing or unknown numbers. Once planning succeeds, a required
-   reviewer inspects the plan and approves the `synthetic-apply` job in the
-   same run. The job checks the saved plan commit and checksum and applies it
-   without re-planning. The ticket confirms the entire snapshot plan, not
-   only the named ticket. Manual runs on other branches remain plan-only.
+3. After the changes are on `main`, a push or manual run creates a plan whose
+   job and artifact include the change ticket. The apply job displays the
+   saved plan and creates an approval issue linked from its log. Review the
+   entire plan, then the repository owner comments only the exact change
+   ticket on that issue. Other users' comments do not approve it. The job
+   closes the issue, checks the saved plan commit and checksum, and applies
+   that plan without re-planning. The ticket confirms the entire snapshot.
 4. The HTTP backend accepts state writes only during the approved apply. The
    temporary simulator, Terraform state, and runtime are discarded when the
    job finishes. Plan artifacts expire after seven days; rerun the plan if
@@ -85,10 +84,14 @@ revocation.
 ## Safety
 
 - Use only fictional `.invalid` identities and synthetic IDs.
-- The workflow requires no cloud credentials or repository secrets. Its
-  built-in token reads the environment configuration and checkout.
+- The workflow requires no cloud credentials or repository secrets. The apply
+  job's built-in token creates, reads, and closes the approval issue.
+- The issue approval is a POC mechanism, not a production approval control.
+  It accepts only the repository owner's exact ticket comment, waits up to
+  one hour using a runner, and fails if the issue is closed or the API fails.
+  Cancelled or timed-out runs may leave an open issue; comments on it cannot
+  approve a different run. Inspect the full plan before commenting.
 - The ticket number is a reference, not evidence of access approval.
-  Reviewers must inspect the full plan before approving the environment job.
 - The HTTP state service is unauthenticated and unencrypted; it binds to
   loopback and is suitable only for this isolated synthetic runner.
 - The artifact includes a binary plan and simulator runtime. Plans may

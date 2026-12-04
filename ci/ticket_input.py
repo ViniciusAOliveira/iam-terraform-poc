@@ -76,14 +76,10 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--tickets", required=True, type=Path)
     parser.add_argument("--output", required=True, type=Path)
-    parser.add_argument("--confirmation-ticket")
     args = parser.parse_args()
     try:
         tickets = json.loads(args.tickets.read_text(encoding="utf-8"), object_pairs_hook=unique_object)
         result = convert(tickets)
-        if args.confirmation_ticket is not None and not any(
-                ticket["ticket"] == args.confirmation_ticket for ticket in tickets):
-            raise ValueError("Confirmation ticket is not in the synthetic snapshot")
         if args.output.resolve() == args.tickets.resolve():
             raise ValueError("Output must not overwrite the ticket input")
         args.output.write_text(json.dumps(result, indent=2, sort_keys=True) + "\n", encoding="utf-8")
