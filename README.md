@@ -12,14 +12,13 @@ Terraform and validating changes with GitHub Actions.
 - CI formats, validates, lints, runs mock/unit checks, and creates a plan.
   Every successful plan queues an environment-gated apply to the fictional
   simulator; no cloud apply is configured.
-- AWS-versus-Azure provider order and a production state backend remain open;
-  see [the decision log](docs/02-decision-log.md).
+- Provider selection and production state remain open; this POC uses only
+  synthetic local data and ephemeral state.
 
 ## Repository map
 
 ```text
 .
-├── docs/                         # Validated scope and current decisions
 ├── legacy/admin/                 # Synthetic source scripts and offline simulator
 ├── providers/local-iam/          # Local-only Terraform provider for the lab
 ├── terraform/
@@ -32,17 +31,15 @@ Terraform and validating changes with GitHub Actions.
 └── Makefile
 ```
 
-## Start here
+## POC workflow
 
-1. Read [the validated scope](docs/00-validated-scope.md) and
-   [the decision log](docs/02-decision-log.md).
-2. Read the [synthetic admin lab guide](legacy/admin/README.md) for the source
+1. Review the [synthetic admin lab guide](legacy/admin/README.md) for the source
    workflow and simulator boundaries.
-3. Read the [local Terraform exercise](terraform/LOCAL-IAM.md) for the dev
+2. Review the [local Terraform exercise](terraform/LOCAL-IAM.md) for the dev
    migration, state moves, and safe local testing.
-4. Read the [GitHub Actions guide](ci/README.md) for validation, plan, and
+3. Review the [GitHub Actions guide](ci/README.md) for validation, plan, and
    approval-gated apply behavior.
-5. Run `make check` for local checks. The workflow performs Terraform
+4. Run `make check` for local checks. The workflow performs Terraform
    formatting, validation, linting, mock tests, simulator tests, and a
    synthetic dev plan. After a successful plan, the apply job waits for
    approval before applying that exact plan to the simulator.
