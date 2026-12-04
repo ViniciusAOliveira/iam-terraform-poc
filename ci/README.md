@@ -46,19 +46,22 @@ permissions, drift, locking, or unmanaged-membership behavior.
 ## Manual review and synthetic apply
 
 1. Run the workflow with `operation = plan`. Open its summary to review the
-   complete readable plan; `plan.tar.txt` is also in the run's artifact.
+   complete readable plan and note its run ID and attempt number;
+   `plan.tar.txt` is also in that attempt's artifact.
 2. To approve it, a user listed in `ci/synthetic-reviewers.json` selects
    **Run workflow**, chooses the same branch, selects `operation = apply`, and
-   enters the reviewed plan run's numeric ID in `plan_run_id`. GitHub requires
-   the user to have permission to dispatch the workflow. To reject the plan,
-   do not start an apply. The selected branch must have this workflow version;
-   until it is merged to the default branch, the UI may show older inputs.
+   enters the reviewed plan's numeric `plan_run_id` and `plan_attempt`. GitHub
+   requires the user to have permission to dispatch the workflow. To reject
+   the plan, do not start an apply. The selected branch must have this
+   workflow version; until it is merged to the default branch, the UI may
+   show older inputs.
 3. The apply run checks the actor, source workflow, successful plan job,
-   source run, repository, branch, commit and unexpired artifact. It checks
-   the binary plan's checksum and runtime paths before applying that exact
-   plan. The artifact expires after one day. Re-runs cannot apply; start a new
+   source run and attempt, repository, branch, commit and unexpired artifact.
+   It checks the binary plan's checksum and runtime paths before applying
+   that exact plan. The artifact expires after one day. Re-runs cannot apply; start a new
    manual apply run instead. If the branch commit changes, create and review
-   a new plan.
+   a new plan. Each plan attempt has its own artifact: review and select the
+   same attempt, not merely the same run ID.
 
 This is a **simulation**, not a GitHub team or environment protection rule.
 The same user can plan and approve; no independent approval is enforced.
