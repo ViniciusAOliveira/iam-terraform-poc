@@ -29,9 +29,9 @@ no GitHub Environment protection rule is required.
    job finishes. Plan artifacts expire after seven days; rerun the plan if
    its artifact has expired.
 
-The AzureAD mock tests and local-provider simulator are separate exercises.
-Neither establishes real Azure provider behavior, import, cloud permissions,
-drift handling, or production state safety.
+The AzureAD mock tests and local-provider simulator validate separate
+configurations. Neither establishes real Azure provider behavior, import,
+cloud permissions, drift handling, or production state safety.
 
 ## Safety
 

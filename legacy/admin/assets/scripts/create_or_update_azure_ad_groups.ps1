@@ -21,7 +21,7 @@ $owners = @("alex@example.invalid", "blair@example.invalid")
 
 foreach ($environment in $environments) {
     foreach ($suffix in @("", "_pim")) {
-        $groupName = "lab_${environment}_developers${suffix}"
+        $groupName = "poc_${environment}_developers${suffix}"
         $group = az ad group list --display-name $groupName --query '[0].id' --output tsv
         if (-not $group) {
             $group = az ad group create --display-name $groupName --mail-nickname $groupName --query id --output tsv

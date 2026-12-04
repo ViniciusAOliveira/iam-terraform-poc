@@ -1,6 +1,6 @@
 # Terraform workspace
 
-This workspace contains two isolated exercises:
+This workspace contains two isolated Terraform roots:
 
 - `environments/dev` uses the local-only provider and fictional simulator for
   the IAM migration.

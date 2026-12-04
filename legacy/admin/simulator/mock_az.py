@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""A deliberately limited, offline Azure CLI substitute for the synthetic lab."""
+"""A deliberately limited, offline Azure CLI substitute for the simulator."""
 
 import json
 import fcntl
@@ -14,12 +14,12 @@ from urllib.parse import parse_qs, urlsplit
 
 
 ROOT = Path(__file__).resolve().parent.parent
-STATE_DIR = Path(os.environ.get("IAM_LAB_STATE_DIR", ROOT / ".mock-state"))
+STATE_DIR = Path(os.environ.get("IAM_SIMULATOR_STATE_DIR", ROOT / ".mock-state"))
 STATE_FILE = STATE_DIR / "state.json"
 EVENTS_FILE = STATE_DIR / "events.jsonl"
 
 
-class LabError(Exception):
+class SimulatorError(Exception):
     pass
 
 
@@ -34,12 +34,12 @@ def state_lock():
 
 
 def fail(message):
-    raise LabError(message)
+    raise SimulatorError(message)
 
 
 def load_state():
     if not STATE_FILE.is_file():
-        fail("No lab state. Run: python3 legacy/admin/simulator/lab.py init")
+        fail("No simulator state. Run: python3 legacy/admin/simulator/simulator.py init")
     with STATE_FILE.open(encoding="utf-8") as file:
         return json.load(file)
 
@@ -316,17 +316,17 @@ def run_command(args):
     name = "invalid"
     try:
         name = operation_name(args)
-        if os.environ.get("IAM_LAB_FAIL_ON") == name:
+        if os.environ.get("IAM_SIMULATOR_FAIL_ON") == name:
             fail(f"Injected failure: {name}")
         result, changed = dispatch(state, args)
         if changed:
             save_state(state)
         event = {"operation": name, "args": args, "status": "ok", "changed": changed}
-    except (LabError, ValueError, KeyError, TypeError) as error:
+    except (SimulatorError, ValueError, KeyError, TypeError) as error:
         event = {"operation": name, "args": args, "status": "error", "error": str(error)}
         with EVENTS_FILE.open("a", encoding="utf-8") as file:
             file.write(json.dumps(event) + "\n")
-        raise LabError(str(error)) from error
+        raise SimulatorError(str(error)) from error
     with EVENTS_FILE.open("a", encoding="utf-8") as file:
         file.write(json.dumps(event) + "\n")
     if result:
@@ -336,6 +336,6 @@ def run_command(args):
 if __name__ == "__main__":
     try:
         main()
-    except (LabError, OSError, json.JSONDecodeError) as error:
+    except (SimulatorError, OSError, json.JSONDecodeError) as error:
         print(f"MOCK AZ ERROR: {error}", file=sys.stderr)
         sys.exit(1)

@@ -106,7 +106,7 @@ def digest(path):
 
 def terraform_env(runtime):
     env = os.environ.copy()
-    env["IAM_LAB_STATE_DIR"] = str(runtime / "simulator")
+    env["IAM_SIMULATOR_STATE_DIR"] = str(runtime / "simulator")
     env["TF_CLI_CONFIG_FILE"] = str(runtime / "terraform.rc")
     env["TF_IN_AUTOMATION"] = "1"
     env["TF_INPUT"] = "0"
@@ -134,7 +134,7 @@ def prepare(runtime, env):
         '}\n',
         encoding="utf-8",
     )
-    run(["python3", str(ROOT / "legacy" / "admin" / "simulator" / "lab.py"), "init"], env=env)
+    run(["python3", str(ROOT / "legacy" / "admin" / "simulator" / "simulator.py"), "init"], env=env)
     address = f"http://127.0.0.1:{PORT}"
     run([
         "terraform", f"-chdir={root}", "init", "-input=false", "-no-color",

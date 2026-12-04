@@ -1,11 +1,13 @@
-# Persistent local IAM Terraform exercise
+# Local dev IAM migration
 
-This exercise manages fictional dev portal assignments, users, and group
-memberships using component modules, a local Terraform provider, and the
-Python simulator. The dev root uses `for_each` for users and group
-memberships. Only the dev root is part of this migration review. The simulator
-starts from the existing fictional seed; pre-existing assignments and
-memberships are not adopted or removed automatically.
+The dev root manages fictional portal assignments, users, and group
+memberships using Terraform modules, a local provider, and the Python
+simulator. It uses `for_each` for users and group memberships. The simulator
+starts from a fictional seed; existing assignments and memberships are not
+adopted or removed automatically.
+
+Only the dev root is part of this migration. `environments/azuread-dev` is a
+draft checked with mock providers only.
 
 ## Setup
 
@@ -25,14 +27,14 @@ The development override does not use a provider lock file. With this override,
 use `terraform get` for local modules; do not run `terraform init` for these
 roots, since it tries to find the unpublished provider in a registry.
 
-Initialize the fictional simulator once:
+Initialize the simulator once:
 
 ```bash
-python3 legacy/admin/simulator/lab.py init
+python3 legacy/admin/simulator/simulator.py init
 ```
 
 `init` refuses to overwrite an existing simulator state. If it is already
-initialized, inspect it with `python3 legacy/admin/simulator/lab.py show`;
+initialized, inspect it with `python3 legacy/admin/simulator/simulator.py show`;
 do not reset it unless you intend to discard its existing state and events.
 The Bash scripts and Terraform provider operate on this same simulator.
 
@@ -42,7 +44,7 @@ The Bash scripts and Terraform provider operate on this same simulator.
 terraform -chdir=terraform/environments/dev get
 terraform -chdir=terraform/environments/dev plan
 terraform -chdir=terraform/environments/dev apply
-python3 legacy/admin/simulator/lab.py events --changes
+python3 legacy/admin/simulator/simulator.py events --changes
 ```
 
 Review the plan before applying. With the untouched seed, dev creates four
@@ -82,9 +84,10 @@ LOCAL_IAM_PROVIDER_BIN_DIR="$PWD/.local-provider" \
 ```
 
 The Terraform integration tests create temporary, isolated simulator and
-Terraform state; they do not reset your lab. Without the environment variable,
-the provider integration tests are skipped. The simulator uses a shared file
-lock for provider and Bash commands; it is intended for local WSL/Linux use.
+Terraform state; they do not reset the shared simulator. Without the
+environment variable, the provider integration tests are skipped. The
+simulator uses a shared file lock for provider and Bash commands; it is
+intended for local WSL/Linux use.
 Terraform state locks are independent of simulator locking, and separate
 Terraform states must never manage the same assignment.
 
@@ -94,8 +97,9 @@ explicitly allowed group ID. UPNs must use a fictional `.invalid` domain.
 User attributes and membership attributes require replacement, and deletion
 of a user still referenced by an IAM relationship fails. Import is not
 implemented for these two resources.
-The provider is a lab implementation, not an Azure provider or a
-production IAM migration. The separate [GitHub Actions exercise](../ci/README.md)
+
+The provider is a local simulator implementation, not an Azure provider or
+production IAM migration. The [GitHub Actions workflow](../ci/README.md)
 starts from a fresh simulator and uses an ephemeral state backend; it does not
-reuse these local files. A production backend, the remaining
-memberships, and live-provider behavior are future work.
+reuse these local files. A production backend, remaining memberships, and
+live-provider behavior are outside this POC.

@@ -28,7 +28,7 @@ class TerraformLocalTests(unittest.TestCase):
         self.state_dir = self.root / "simulator"
         self.env = os.environ.copy()
         self.env.update({
-            "IAM_LAB_STATE_DIR": str(self.state_dir),
+            "IAM_SIMULATOR_STATE_DIR": str(self.state_dir),
             "TF_IN_AUTOMATION": "1",
         })
         self.env.pop("TF_VAR_simulator_path", None)
@@ -52,7 +52,7 @@ class TerraformLocalTests(unittest.TestCase):
             self.root / "terraform" / "environments" / "dev",
             ignore=shutil.ignore_patterns(".terraform", "*.tfstate", "*.tfstate.*"),
         )
-        self.run_command(["python3", str(ADMIN / "simulator" / "lab.py"), "init"])
+        self.run_command(["python3", str(ADMIN / "simulator" / "simulator.py"), "init"])
         self.terraform("dev", "get")
 
     def run_command(self, command, *, env=None, input=None, expected=0, cwd=None):
@@ -98,7 +98,7 @@ class TerraformLocalTests(unittest.TestCase):
         state_file.rename(backup)
         try:
             result = self.terraform("dev", "plan", "-input=false", expected=1)
-            self.assertIn("No lab state", " ".join(result.stderr.split()))
+            self.assertIn("No simulator state", " ".join(result.stderr.split()))
         finally:
             backup.rename(state_file)
 
