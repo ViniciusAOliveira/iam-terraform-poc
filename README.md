@@ -3,20 +3,15 @@
 A synthetic proof of concept for migrating IAM automation to Terraform and
 validating the migration through GitHub Actions.
 
-## Scope and safeguards
+## Objects
 
-- IAM migration only; Kubernetes and Argo CD are out of scope.
-- Uses fictional identities and local simulator data. It does not use company
-  data, cloud credentials, or live cloud resources.
-- An input job converts ten synthetic JSON tickets into Terraform variable
-  data for the simulator plan. The sample application names are labels only;
-  their mappings do not describe real entitlements.
-- CI formats, validates, lints, runs mock and unit tests, and creates a plan.
-  A `main` run pauses in the apply job until the repository owner approves
-  the saved plan using the change ticket from the commit message. Apply
-  affects only a temporary simulator.
-- Production provider selection and state management are not part of this
-  POC.
+- Fictional **users** belong to existing simulator **groups** through
+  individually managed memberships. Groups can also receive portal
+  **app-role assignments** (reader or editor).
+- The dev root supplies data to reusable Terraform modules. The separate
+  AzureAD module is a draft tested with mock providers only.
+- Synthetic tickets become user and group-membership inputs; application
+  labels and mappings are examples, not real entitlements.
 
 ## Repository structure
 
@@ -26,7 +21,6 @@ validating the migration through GitHub Actions.
 ├── providers/local-iam/          # Local-only Terraform provider
 ├── terraform/
 │   ├── environments/dev/         # Synthetic IAM migration
-│   ├── environments/azuread-dev/ # AzureAD draft; mock checks only
 │   └── modules/                  # IAM modules
 ├── ci/                           # Plan/apply helper and tests
 ├── .github/workflows/            # Validation, plan, and manual apply
@@ -34,22 +28,21 @@ validating the migration through GitHub Actions.
 └── Makefile
 ```
 
-## Review workflow
+## Pipeline
 
-1. Read the [source simulator overview](legacy/admin/README.md) for its
-   operation and safety boundaries.
-2. Read the [dev migration guide](terraform/LOCAL-IAM.md) for Terraform
-   resources, state moves, and local validation.
-3. Read the [GitHub Actions workflow guide](ci/README.md) for CI checks and
-   the manual apply procedure.
-4. Run `make check` for local checks. GitHub Actions also formats, validates,
-   and lints Terraform, runs provider and simulator tests, and creates a
-   synthetic dev plan.
+1. **Input and checks:** validate the change ticket in the commit message,
+   convert the complete synthetic ticket snapshot to Terraform variables,
+   and run formatting, validation, lint, mock and unit tests.
+2. **Plan:** build the local provider and plan against a fresh simulator and
+   temporary state. Publish the readable and saved plan for review.
+3. **Apply:** on a push or manual run on `main` only, the repository owner
+   approves the entire plan by commenting the exact change ticket on the
+   approval issue. CI verifies and applies that saved plan without re-planning.
 
-The [input stage guide](ci/README.md#synthetic-ticket-input) describes the
-ticket contract, mappings, and local conversion.
+Pull requests and other manual runs only plan. The simulator and state are
+discarded after the run. See the [pipeline guide](ci/README.md) and
+[Terraform guide](terraform/README.md); run `make check` for local checks.
 
-Commit messages must contain one JIRA-style change ticket, such as
-`JIRA-00001`. It identifies the entire snapshot plan, not one synthetic
-input ticket. Do not add real identities, credentials, remote state, or
-live-cloud apply steps without separate review and approval.
+This is IAM-only: Kubernetes and Argo CD are out of scope. Use fictional
+data only; live providers, production state and approval controls require
+separate review.

@@ -115,10 +115,6 @@ terraform -chdir=terraform/modules/azuread-iam init -backend=false -input=false 
 terraform -chdir=terraform/modules/azuread-iam validate
 tflint --chdir=terraform/modules/azuread-iam
 terraform -chdir=terraform/modules/azuread-iam test
-terraform -chdir=terraform/environments/azuread-dev init -backend=false -input=false -lockfile=readonly
-terraform -chdir=terraform/environments/azuread-dev validate
-tflint --chdir=terraform/environments/azuread-dev
-terraform -chdir=terraform/environments/azuread-dev test
 python3 -m unittest ci.test_plan_synthetic -v
 python3 ci/plan_synthetic.py plan \
   --runtime /tmp/synthetic-iam-runtime \
