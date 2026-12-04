@@ -63,6 +63,26 @@ class TicketInputTests(unittest.TestCase):
             self.assertIn("Duplicate JSON field", result.stderr)
             self.assertFalse(output_path.exists())
 
+    def test_confirmation_ticket_must_match_the_snapshot(self):
+        with tempfile.TemporaryDirectory() as directory:
+            output_path = Path(directory) / "output.tfvars.json"
+            command = [
+                sys.executable, str(ROOT / "ci" / "ticket_input.py"),
+                "--tickets", str(FIXTURE), "--output", str(output_path),
+                "--confirmation-ticket",
+            ]
+            for ticket in ("", "RITM999", self.tickets[0]["ticket"].lower()):
+                with self.subTest(ticket=ticket):
+                    result = subprocess.run(command + [ticket], capture_output=True, text=True)
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertIn("Confirmation ticket", result.stderr)
+                    self.assertFalse(output_path.exists())
+            result = subprocess.run(
+                command + [self.tickets[0]["ticket"]], capture_output=True, text=True,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(json.loads(output_path.read_text(encoding="utf-8")), convert(self.tickets))
+
 
 if __name__ == "__main__":
     unittest.main()

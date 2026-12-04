@@ -1,14 +1,17 @@
 # Synthetic IAM GitHub Actions
 
-The plan workflow runs on pull requests, pushes to `main`, and manual
-dispatch. It checks the Terraform configuration and creates a synthetic dev
-plan; it never applies. A separate manual workflow applies an exact saved
-plan to the simulator only after someone reviews it and dispatches the apply
-workflow with the successful `main` run ID and the confirmation `APPLY`.
+The workflow runs on pull requests, pushes to `main`, and manual dispatch.
+Pull requests and pushes only create a synthetic dev plan. A manual run on
+`main` takes one ticket number and, after environment approval, applies that
+run's exact saved plan to the simulator.
 
-The manual workflow must be merged to the default branch before it can be
-dispatched from GitHub Actions. Its manual dispatch is the approval action;
-no GitHub Environment protection rule is required.
+Before using apply, configure the GitHub Environment `synthetic-apply` with
+at least one required reviewer under Settings > Environments. The workflow
+checks for this rule and fails closed if it is missing. Required reviewers
+for private repositories require GitHub Enterprise; check GitHub's current
+environment protection availability for your plan. The
+workflow must be merged to the default branch before the new dispatch input
+is available in the Actions UI.
 
 ## What runs
 
@@ -21,12 +24,14 @@ no GitHub Environment protection rule is required.
    and loopback HTTP backend, and creates a dev plan from empty Terraform
    state using that input artifact. The readable plan appears in the run
    summary and in a seven-day artifact.
-3. After the changes are on `main`, inspect a successful plan run and note
-   its run ID. In Actions, dispatch **Synthetic IAM Apply** with that run ID
-   and enter `APPLY`. The workflow accepts only a successful plan run from
-   `main`, downloads the artifact from that run attempt, checks the saved
-   plan commit and checksum, then applies the plan without re-planning.
-4. The HTTP backend accepts state writes only during manual apply. The
+3. After the changes are on `main`, dispatch **Synthetic IAM Terraform** on
+   `main` and enter one exact ticket number from `ci/tickets.json`. The input
+   job rejects missing or unknown numbers. Once planning succeeds, a required
+   reviewer inspects the plan and approves the `synthetic-apply` job in the
+   same run. The job checks the saved plan commit and checksum and applies it
+   without re-planning. The ticket confirms the entire snapshot plan, not
+   only the named ticket. Manual runs on other branches remain plan-only.
+4. The HTTP backend accepts state writes only during the approved apply. The
    temporary simulator, Terraform state, and runtime are discarded when the
    job finishes. Plan artifacts expire after seven days; rerun the plan if
    its artifact has expired.
@@ -80,9 +85,10 @@ revocation.
 ## Safety
 
 - Use only fictional `.invalid` identities and synthetic IDs.
-- The workflows require no cloud credentials or repository secrets.
-- The apply workflow uses the built-in token only to read a successful plan
-  run's artifact. The manual dispatcher is the explicit approval action.
+- The workflow requires no cloud credentials or repository secrets. Its
+  built-in token reads the environment configuration and checkout.
+- The ticket number is a reference, not evidence of access approval.
+  Reviewers must inspect the full plan before approving the environment job.
 - The HTTP state service is unauthenticated and unencrypted; it binds to
   loopback and is suitable only for this isolated synthetic runner.
 - The artifact includes a binary plan and simulator runtime. Plans may
