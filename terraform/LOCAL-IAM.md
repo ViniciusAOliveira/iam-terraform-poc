@@ -47,9 +47,9 @@ terraform -chdir=terraform/environments/prod plan
 python3 legacy/admin/simulator/lab.py events --changes
 ```
 
-Review the plan before applying. With the untouched seed, dev creates the
-fictional Jordan user and membership in `lab-dev-app-users`, in addition to
-the configured app-role assignments; prod has no desired assignments. Neither
+Review the plan before applying. With the untouched seed, dev creates four fictional users, six group
+memberships and four app-role assignments; prod has no desired assignments.
+The dev reader and developer groups retain their seeded unmanaged members. Neither
 root removes the seed's unmanaged assignments. The local Terraform state
 files and simulator state are ignored by Git. Do not run the Bash membership
 scripts and Terraform as simultaneous owners of the same groups or

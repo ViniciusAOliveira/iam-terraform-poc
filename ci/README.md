@@ -26,7 +26,9 @@ apply (separate manual run):      review -> manual action -> apply saved plan
 3. The separate plan job initializes a fresh fictional simulator using
    `legacy/admin/simulator/seed.json`. It builds the local-only IAM provider
    and saves a real dev Terraform plan, a readable rendering, and its
-   synthetic runtime as the `synthetic-plan-<run>-<attempt>` artifact.
+   synthetic runtime as the `synthetic-plan-<run>-<attempt>` artifact. The
+   current dev configuration plans four users, six memberships and four
+   app-role assignments from empty Terraform state.
 4. That plan uses Terraform's HTTP backend against a loopback-only service
    started for the job. The service supplies a seeded **empty Terraform
    state** and simulates lock/unlock. It rejects state writes during planning.

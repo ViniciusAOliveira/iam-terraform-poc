@@ -76,7 +76,18 @@ class TerraformLocalTests(unittest.TestCase):
         self.terraform("dev", "apply", "-auto-approve", "-input=false")
         state = self.state()
         self.assertEqual(state["service_principals"][PROD], seed["service_principals"][PROD])
-        self.assertEqual(len(state["service_principals"][DEV]["assignments"]), 4)
+        self.assertEqual(len(state["service_principals"][DEV]["assignments"]),
+                         len(seed["service_principals"][DEV]["assignments"]) + 4)
+        users = {user["upn"]: user_id for user_id, user in state["users"].items()}
+        expected_memberships = {
+            "20000000-0000-4000-8000-000000000002": ("logan", "morgan"),
+            "20000000-0000-4000-8000-000000000004": ("jordan", "kai"),
+            "20000000-0000-4000-8000-000000000006": ("kai", "morgan"),
+        }
+        for group_id, names in expected_memberships.items():
+            members = set(state["groups"][group_id]["members"])
+            self.assertTrue(set(seed["groups"][group_id]["members"]).issubset(members))
+            self.assertTrue({users[f"{name}@example.invalid"] for name in names}.issubset(members))
         self.terraform("dev", "plan", "-detailed-exitcode", "-input=false")
         self.terraform("prod", "plan", "-detailed-exitcode", "-input=false")
 
@@ -134,7 +145,8 @@ class TerraformLocalTests(unittest.TestCase):
         final = self.state()
         self.assertFalse(any(a["id"] == DEV_SEEDED for a in final["service_principals"][DEV]["assignments"]))
         self.assertEqual(final["service_principals"][PROD], seed["service_principals"][PROD])
-        self.assertEqual(len(final["service_principals"][DEV]["assignments"]), 3)
+        self.assertEqual(len(final["service_principals"][DEV]["assignments"]),
+                         len(seed["service_principals"][DEV]["assignments"]) + 3)
 
     def test_concurrent_simulator_writes_and_failures(self):
         requests = [

@@ -17,5 +17,9 @@ variable "simulator_path" {
 provider "localiam" {
   simulator_path              = abspath(var.simulator_path)
   allowed_resource_object_ids = ["30000000-0000-4000-8000-000000000001"]
-  allowed_group_object_ids    = ["20000000-0000-4000-8000-000000000004"]
+  allowed_group_object_ids = [
+    "20000000-0000-4000-8000-000000000002",
+    "20000000-0000-4000-8000-000000000004",
+    "20000000-0000-4000-8000-000000000006",
+  ]
 }
