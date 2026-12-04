@@ -16,6 +16,7 @@ env:
 
 jobs:
   input:
+    name: Input and checks
     runs-on: ubuntu-latest
     outputs:
       ticket: ${{ steps.ticket.outputs.ticket }}
@@ -40,20 +41,19 @@ jobs:
           retention-days: 7
           overwrite: true
 
-  checks:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/setup-go@v5
-        with:
-          go-version-file: providers/local-iam/go.mod
-          cache-dependency-path: providers/local-iam/go.sum
       - uses: hashicorp/setup-terraform@v3
         with:
           terraform_version: 1.17.2
           terraform_wrapper: false
+      - name: Create Terraform provider cache directory
+        run: |
+          mkdir -p "$RUNNER_TEMP/terraform-plugin-cache"
+          echo "TF_PLUGIN_CACHE_DIR=$RUNNER_TEMP/terraform-plugin-cache" >> "$GITHUB_ENV"
+      - name: Cache Terraform providers
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/terraform-plugin-cache
+          key: terraform-providers-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('terraform/modules/azuread-iam/.terraform.lock.hcl', 'terraform/environments/azuread-dev/.terraform.lock.hcl') }}
       - uses: terraform-linters/setup-tflint@v4
         with:
           tflint_version: v0.55.1
@@ -80,7 +80,7 @@ jobs:
 
   plan:
     name: Plan ${{ needs.input.outputs.ticket }}
-    needs: [input, checks]
+    needs: input
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
